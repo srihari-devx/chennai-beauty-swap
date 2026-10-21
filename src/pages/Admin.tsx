@@ -10,7 +10,7 @@ import {
   Users, Package, CheckCircle, TrendingUp, ShieldAlert,
   Clock, Trophy, UserPlus, Trash2, Activity, Newspaper, Plus, Edit, Eye, EyeOff,
   Star, Mail, MessageSquare, Copy, Send, ChevronLeft, ChevronRight, Sparkles,
-  Link2, CircleDot, Search
+  Link2, CircleDot, Search, X
 } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { toast } from "sonner";
@@ -80,6 +80,7 @@ const Admin = () => {
   const [userPage, setUserPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
   const [productSearch, setProductSearch] = useState("");
+  const [userEmails, setUserEmails] = useState<Record<string, string>>({});
   const PAGE_SIZE = 10;
 
   // Articles state
@@ -247,6 +248,16 @@ const Admin = () => {
     });
     setInfluencersList(influencersWithProfiles);
 
+    // Fetch user emails (admin-only edge function)
+    try {
+      const emailRes = await supabase.functions.invoke("admin-list-emails");
+      if (emailRes.data?.emailMap) {
+        setUserEmails(emailRes.data.emailMap);
+      }
+    } catch (e) {
+      console.warn("Could not fetch user emails:", e);
+    }
+
     setLoading(false);
   };
 
@@ -259,7 +270,7 @@ const Admin = () => {
       },
       cancel: {
         label: "Cancel",
-        onClick: () => {},
+        onClick: () => { },
       },
       duration: 8000,
     });
@@ -305,14 +316,16 @@ const Admin = () => {
   const deleteProduct = async (id: string) => {
     // L-6 fix: toast confirmation instead of native confirm()
     toast("Delete this product permanently?", {
-      action: { label: "Delete", onClick: async () => {
-        const { error } = await supabase.from("products").delete().eq("id", id);
-        if (!error) {
-          setProducts(p => p.filter(prod => prod.id !== id));
-          toast.success("Product deleted");
+      action: {
+        label: "Delete", onClick: async () => {
+          const { error } = await supabase.from("products").delete().eq("id", id);
+          if (!error) {
+            setProducts(p => p.filter(prod => prod.id !== id));
+            toast.success("Product deleted");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -369,14 +382,16 @@ const Admin = () => {
     }
     // L-6 fix: toast confirmation instead of native confirm()
     toast("Remove admin role from this user?", {
-      action: { label: "Remove", onClick: async () => {
-        const { error } = await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", "admin");
-        if (!error) {
-          setAdmins(a => a.filter(admin => admin.user_id !== userId));
-          toast.success("Admin role removed");
+      action: {
+        label: "Remove", onClick: async () => {
+          const { error } = await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", "admin");
+          if (!error) {
+            setAdmins(a => a.filter(admin => admin.user_id !== userId));
+            toast.success("Admin role removed");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -478,16 +493,56 @@ const Admin = () => {
 
   const removeInfluencer = async (influencerId: string) => {
     toast("Remove this influencer? Their referral data will be deleted.", {
-      action: { label: "Remove", onClick: async () => {
-        const { error } = await supabase.from("influencers").delete().eq("id", influencerId);
-        if (!error) {
-          setInfluencersList(prev => prev.filter(inf => inf.id !== influencerId));
-          toast.success("Influencer removed");
-        } else {
-          toast.error("Failed to remove influencer");
+      action: {
+        label: "Remove", onClick: async () => {
+          const { error } = await supabase.from("influencers").delete().eq("id", influencerId);
+          if (!error) {
+            setInfluencersList(prev => prev.filter(inf => inf.id !== influencerId));
+            toast.success("Influencer removed");
+          } else {
+            toast.error("Failed to remove influencer");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
+      duration: 6000,
+    });
+  };
+
+  const clearReport = async (reportId: string) => {
+    toast("Clear this report?", {
+      action: {
+        label: "Clear", onClick: async () => {
+          const { error } = await supabase.from("product_reports").delete().eq("id", reportId);
+          if (!error) {
+            setReports(prev => prev.filter(r => r.id !== reportId));
+            toast.success("Report cleared");
+          } else {
+            toast.error("Failed to clear report");
+          }
+        }
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
+      duration: 6000,
+    });
+  };
+
+  const clearAllReports = async () => {
+    if (reports.length === 0) return;
+    toast(`Clear all ${reports.length} reports?`, {
+      action: {
+        label: "Clear All", onClick: async () => {
+          const ids = reports.map(r => r.id);
+          const { error } = await supabase.from("product_reports").delete().in("id", ids);
+          if (!error) {
+            setReports([]);
+            toast.success("All reports cleared");
+          } else {
+            toast.error("Failed to clear reports");
+          }
+        }
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -560,14 +615,16 @@ const Admin = () => {
   const handleDeleteArticle = async (id: string) => {
     // L-6 fix: toast confirmation instead of native confirm()
     toast("Delete this article permanently?", {
-      action: { label: "Delete", onClick: async () => {
-        const { error } = await (supabase as any).from("articles").delete().eq("id", id);
-        if (!error) {
-          setArticlesList(prev => prev.filter(a => a.id !== id));
-          toast.success("Article deleted");
+      action: {
+        label: "Delete", onClick: async () => {
+          const { error } = await (supabase as any).from("articles").delete().eq("id", id);
+          if (!error) {
+            setArticlesList(prev => prev.filter(a => a.id !== id));
+            toast.success("Article deleted");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -597,14 +654,16 @@ const Admin = () => {
   const removeSubscriber = async (id: string) => {
     // L-6 fix: toast confirmation instead of native confirm()
     toast("Remove this subscriber?", {
-      action: { label: "Remove", onClick: async () => {
-        const { error } = await (supabase as any).from("newsletter_subscribers").delete().eq("id", id);
-        if (!error) {
-          setSubscribers(prev => prev.filter(s => s.id !== id));
-          toast.success("Subscriber removed");
+      action: {
+        label: "Remove", onClick: async () => {
+          const { error } = await (supabase as any).from("newsletter_subscribers").delete().eq("id", id);
+          if (!error) {
+            setSubscribers(prev => prev.filter(s => s.id !== id));
+            toast.success("Subscriber removed");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -612,14 +671,16 @@ const Admin = () => {
   const deleteFeedback = async (id: string) => {
     // L-6 fix: toast confirmation instead of native confirm()
     toast("Delete this feedback entry?", {
-      action: { label: "Delete", onClick: async () => {
-        const { error } = await (supabase as any).from("feedback").delete().eq("id", id);
-        if (!error) {
-          setFeedbackList(prev => prev.filter(f => f.id !== id));
-          toast.success("Feedback deleted");
+      action: {
+        label: "Delete", onClick: async () => {
+          const { error } = await (supabase as any).from("feedback").delete().eq("id", id);
+          if (!error) {
+            setFeedbackList(prev => prev.filter(f => f.id !== id));
+            toast.success("Feedback deleted");
+          }
         }
-      }},
-      cancel: { label: "Cancel", onClick: () => {} },
+      },
+      cancel: { label: "Cancel", onClick: () => { } },
       duration: 6000,
     });
   };
@@ -650,11 +711,10 @@ const Admin = () => {
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2.5 text-sm font-medium capitalize transition-colors border-b-2 -mb-px whitespace-nowrap ${
-                activeTab === tab
+              className={`px-4 py-2.5 text-sm font-medium capitalize transition-colors border-b-2 -mb-px whitespace-nowrap ${activeTab === tab
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               {tab}
               {tab === "reports" && reports.length > 0 && (
@@ -774,12 +834,11 @@ const Admin = () => {
                       <div className="space-y-3">
                         {leaderboard.map((seller, i) => (
                           <div key={seller.userId} className="flex items-center gap-3">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                              i === 0 ? "bg-amber-100 text-amber-700" :
-                              i === 1 ? "bg-gray-100 text-gray-600" :
-                              i === 2 ? "bg-orange-100 text-orange-700" :
-                              "bg-muted text-muted-foreground"
-                            }`}>
+                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${i === 0 ? "bg-amber-100 text-amber-700" :
+                                i === 1 ? "bg-gray-100 text-gray-600" :
+                                  i === 2 ? "bg-orange-100 text-orange-700" :
+                                    "bg-muted text-muted-foreground"
+                              }`}>
                               {i + 1}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -817,6 +876,7 @@ const Admin = () => {
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Name</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Email</th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Area</th>
                           <th className="text-center px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Badge</th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Joined</th>
@@ -827,22 +887,35 @@ const Admin = () => {
                         {users.slice((userPage - 1) * PAGE_SIZE, userPage * PAGE_SIZE).map((u) => (
                           <tr key={u.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-4 py-3 font-medium text-foreground">
-                              <div className="flex items-center gap-2">
+                              <div className="relative group flex items-center gap-2">
                                 <div className="w-7 h-7 rounded-full gradient-cta flex items-center justify-center text-white text-xs font-bold">
                                   {u.full_name?.[0]?.toUpperCase()}
                                 </div>
-                                {u.full_name}
+                                <span className="cursor-default">{u.full_name}</span>
+                                {/* Email tooltip on hover */}
+                                {userEmails[u.user_id] && (
+                                  <div className="absolute left-0 -bottom-9 z-50 hidden group-hover:flex items-center gap-1.5 bg-foreground text-background text-[11px] px-3 py-1.5 rounded-lg shadow-lg whitespace-nowrap transition-all duration-200">
+                                    <Mail className="w-3 h-3 opacity-70" />
+                                    {userEmails[u.user_id]}
+                                    <div className="absolute -top-1 left-4 w-2 h-2 bg-foreground rotate-45" />
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              <div className="flex items-center gap-1.5">
+                                <Mail className="w-3.5 h-3.5 opacity-50" />
+                                <span className="text-xs">{userEmails[u.user_id] || "—"}</span>
                               </div>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">{u.area}</td>
                             <td className="px-4 py-3 text-center">
                               <button
                                 onClick={() => toggleInfluencerBadge(u.user_id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
-                                  (userBadges[u.user_id] || []).includes("influencer")
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${(userBadges[u.user_id] || []).includes("influencer")
                                     ? "bg-gradient-to-r from-pink-500 to-purple-500 text-white shadow-sm hover:shadow-md"
                                     : "bg-muted text-muted-foreground hover:bg-muted/80 border border-border"
-                                }`}
+                                  }`}
                                 title={(userBadges[u.user_id] || []).includes("influencer") ? "Revoke Influencer badge" : "Grant Influencer badge"}
                               >
                                 <Sparkles className="w-3 h-3" />
@@ -917,91 +990,91 @@ const Admin = () => {
                 {(() => {
                   const filteredProducts = productSearch.trim()
                     ? products.filter(p => {
-                        const q = productSearch.toLowerCase();
-                        const sellerProfile = users.find(u => u.user_id === p.seller_id);
-                        const sellerName = sellerProfile?.full_name?.toLowerCase() || "";
-                        return (
-                          p.name?.toLowerCase().includes(q) ||
-                          p.brand?.toLowerCase().includes(q) ||
-                          p.area?.toLowerCase().includes(q) ||
-                          sellerName.includes(q)
-                        );
-                      })
+                      const q = productSearch.toLowerCase();
+                      const sellerProfile = users.find(u => u.user_id === p.seller_id);
+                      const sellerName = sellerProfile?.full_name?.toLowerCase() || "";
+                      return (
+                        p.name?.toLowerCase().includes(q) ||
+                        p.brand?.toLowerCase().includes(q) ||
+                        p.area?.toLowerCase().includes(q) ||
+                        sellerName.includes(q)
+                      );
+                    })
                     : products;
                   return (
                     <>
-                <div className="bg-card rounded-2xl border border-border shadow-card overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted/50 border-b border-border">
-                        <tr>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Product</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Price</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
-                          <th className="px-4 py-3"></th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {filteredProducts.slice((productPage - 1) * PAGE_SIZE, productPage * PAGE_SIZE).map((p) => {
-                          const sellerProfile = users.find(u => u.user_id === p.seller_id);
-                          return (
-                          <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-4 py-3">
-                              <p className="font-medium text-foreground">{p.brand} {p.name}</p>
-                              <p className="text-xs text-muted-foreground">{p.area}</p>
-                              <p className="text-xs text-primary/80 mt-0.5">by {sellerProfile?.full_name || "Unknown User"}</p>
-                            </td>
-                            <td className="px-4 py-3 font-semibold text-primary">₹{p.selling_price}</td>
-                            <td className="px-4 py-3">
-                              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${p.is_sold ? "bg-muted text-muted-foreground" : "bg-emerald-100 text-emerald-700"}`}>
-                                {p.is_sold ? "Sold" : "Active"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <Button size="sm" variant="destructive" onClick={() => deleteProduct(p.id)} className="h-7 px-2 text-xs rounded-lg">Delete</Button>
-                            </td>
-                          </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                {filteredProducts.length > PAGE_SIZE && (
-                  <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
-                    <span>
-                      Showing {((productPage - 1) * PAGE_SIZE) + 1}–{Math.min(productPage * PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length} products
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setProductPage(p => Math.max(1, p - 1))}
-                        disabled={productPage === 1}
-                        className="h-7 px-2"
-                      >
-                        <ChevronLeft className="w-3 h-3 mr-1" /> Prev
-                      </Button>
-                      <span>Page {productPage} of {Math.ceil(filteredProducts.length / PAGE_SIZE) || 1}</span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setProductPage(p => Math.min(Math.ceil(filteredProducts.length / PAGE_SIZE), p + 1))}
-                        disabled={productPage >= Math.ceil(filteredProducts.length / PAGE_SIZE)}
-                        className="h-7 px-2"
-                      >
-                        Next <ChevronRight className="w-3 h-3 ml-1" />
-                      </Button>
-                    </div>
-                  </div>
-                )}
-                {filteredProducts.length === 0 && productSearch.trim() && (
-                  <div className="text-center py-12 bg-card rounded-2xl border border-dashed border-border">
-                    <div className="text-4xl mb-3">🔍</div>
-                    <p className="font-semibold text-foreground">No products found</p>
-                    <p className="text-muted-foreground text-sm">Try a different search term</p>
-                  </div>
-                )}
+                      <div className="bg-card rounded-2xl border border-border shadow-card overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead className="bg-muted/50 border-b border-border">
+                              <tr>
+                                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Product</th>
+                                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Price</th>
+                                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
+                                <th className="px-4 py-3"></th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                              {filteredProducts.slice((productPage - 1) * PAGE_SIZE, productPage * PAGE_SIZE).map((p) => {
+                                const sellerProfile = users.find(u => u.user_id === p.seller_id);
+                                return (
+                                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
+                                    <td className="px-4 py-3">
+                                      <p className="font-medium text-foreground">{p.brand} {p.name}</p>
+                                      <p className="text-xs text-muted-foreground">{p.area}</p>
+                                      <p className="text-xs text-primary/80 mt-0.5">by {sellerProfile?.full_name || "Unknown User"}</p>
+                                    </td>
+                                    <td className="px-4 py-3 font-semibold text-primary">₹{p.selling_price}</td>
+                                    <td className="px-4 py-3">
+                                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${p.is_sold ? "bg-muted text-muted-foreground" : "bg-emerald-100 text-emerald-700"}`}>
+                                        {p.is_sold ? "Sold" : "Active"}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      <Button size="sm" variant="destructive" onClick={() => deleteProduct(p.id)} className="h-7 px-2 text-xs rounded-lg">Delete</Button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                      {filteredProducts.length > PAGE_SIZE && (
+                        <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
+                          <span>
+                            Showing {((productPage - 1) * PAGE_SIZE) + 1}–{Math.min(productPage * PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length} products
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setProductPage(p => Math.max(1, p - 1))}
+                              disabled={productPage === 1}
+                              className="h-7 px-2"
+                            >
+                              <ChevronLeft className="w-3 h-3 mr-1" /> Prev
+                            </Button>
+                            <span>Page {productPage} of {Math.ceil(filteredProducts.length / PAGE_SIZE) || 1}</span>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setProductPage(p => Math.min(Math.ceil(filteredProducts.length / PAGE_SIZE), p + 1))}
+                              disabled={productPage >= Math.ceil(filteredProducts.length / PAGE_SIZE)}
+                              className="h-7 px-2"
+                            >
+                              Next <ChevronRight className="w-3 h-3 ml-1" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {filteredProducts.length === 0 && productSearch.trim() && (
+                        <div className="text-center py-12 bg-card rounded-2xl border border-dashed border-border">
+                          <div className="text-4xl mb-3">🔍</div>
+                          <p className="font-semibold text-foreground">No products found</p>
+                          <p className="text-muted-foreground text-sm">Try a different search term</p>
+                        </div>
+                      )}
                     </>
                   );
                 })()}
@@ -1010,6 +1083,22 @@ const Admin = () => {
 
             {activeTab === "reports" && (
               <div className="space-y-3">
+                {reports.length > 0 && (
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      {reports.length} report{reports.length !== 1 ? "s" : ""} pending
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={clearAllReports}
+                      className="h-8 px-3 text-xs gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Clear All Reports
+                    </Button>
+                  </div>
+                )}
                 {reports.length === 0 ? (
                   <div className="text-center py-16 bg-card rounded-2xl border border-dashed border-border">
                     <div className="text-4xl mb-3">✅</div>
@@ -1023,29 +1112,38 @@ const Admin = () => {
                     ? users.find(u => u.user_id === r.products.seller_id)
                     : null;
                   return (
-                  <div key={r.id} className="bg-card rounded-2xl border border-destructive/20 p-4 shadow-card">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
-                        <p className="font-semibold text-sm text-foreground">
-                          {r.products?.brand} {r.products?.name}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(r.created_at).toLocaleDateString("en-IN")}
+                    <div key={r.id} className="bg-card rounded-2xl border border-destructive/20 p-4 shadow-card">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1">
+                          <p className="font-semibold text-sm text-foreground">
+                            {r.products?.brand} {r.products?.name}
                           </p>
-                          <p className="text-xs text-primary/80">
-                            Reported by: <span className="font-medium">{reporterProfile?.full_name || "Unknown"}</span>
-                          </p>
-                          {productOwnerProfile && (
-                            <p className="text-xs text-amber-600">
-                              Product owner: <span className="font-medium">{productOwnerProfile.full_name || "Unknown"}</span>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(r.created_at).toLocaleDateString("en-IN")}
                             </p>
-                          )}
+                            <p className="text-xs text-primary/80">
+                              Reported by: <span className="font-medium">{reporterProfile?.full_name || "Unknown"}</span>
+                            </p>
+                            {productOwnerProfile && (
+                              <p className="text-xs text-amber-600">
+                                Product owner: <span className="font-medium">{productOwnerProfile.full_name || "Unknown"}</span>
+                              </p>
+                            )}
+                          </div>
+                          <p className="text-sm text-foreground mt-2 bg-muted/30 rounded-xl p-2">{r.reason}</p>
                         </div>
-                        <p className="text-sm text-foreground mt-2 bg-muted/30 rounded-xl p-2">{r.reason}</p>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => clearReport(r.id)}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl shrink-0"
+                          title="Clear this report"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
-                  </div>
                   );
                 })}
               </div>
@@ -1220,9 +1318,8 @@ const Admin = () => {
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
-                                article.is_published ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                              }`}>
+                              <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${article.is_published ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                                }`}>
                                 {article.is_published ? "Published" : "Draft"}
                               </span>
                               {article.category && (
@@ -1367,11 +1464,10 @@ const Admin = () => {
                     <button
                       key={f}
                       onClick={() => setFeedbackFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-                        feedbackFilter === f
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${feedbackFilter === f
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground hover:text-foreground"
-                      }`}
+                        }`}
                     >
                       {f}
                     </button>
@@ -1399,15 +1495,14 @@ const Admin = () => {
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-2">
-                                <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
-                                  fb.category === "bug" ? "bg-red-100 text-red-700" :
-                                  fb.category === "feature" ? "bg-amber-100 text-amber-700" :
-                                  "bg-pink-100 text-pink-700"
-                                }`}>
+                                <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${fb.category === "bug" ? "bg-red-100 text-red-700" :
+                                    fb.category === "feature" ? "bg-amber-100 text-amber-700" :
+                                      "bg-pink-100 text-pink-700"
+                                  }`}>
                                   {fb.category}
                                 </span>
                                 <div className="flex items-center gap-0.5">
-                                  {[1,2,3,4,5].map(s => (
+                                  {[1, 2, 3, 4, 5].map(s => (
                                     <Star key={s} className={`w-3 h-3 ${s <= fb.rating ? "text-amber-400 fill-amber-400" : "text-muted-foreground/20"}`} />
                                   ))}
                                 </div>
