@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Upload, X, Camera, ArrowLeft, Lightbulb } from "lucide-react";
 import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, INDIAN_STATES } from "@/lib/constants";
 import { toast } from "sonner";
-import ListingShareModal from "@/components/ListingShareModal";
 
 const parseArea = (areaString: string) => {
   if (!areaString) return { city: "", state: "" };
@@ -34,11 +33,6 @@ const Sell = () => {
   const [removedExistingImages, setRemovedExistingImages] = useState<string[]>([]);
   const [showPhotoTips, setShowPhotoTips] = useState(false);
   const [originalSellingPrice, setOriginalSellingPrice] = useState<number | null>(null);
-  const [showShareModal, setShowShareModal] = useState(false);
-  const [listedProduct, setListedProduct] = useState<{
-    name: string; brand: string; selling_price: number; original_price: number;
-    category: string; imageUrl: string; area: string;
-  } | null>(null);
   const [form, setForm] = useState({
     brand: "",
     name: "",
@@ -247,20 +241,6 @@ const Sell = () => {
         });
         if (error) throw error;
         toast.success("Product listed successfully! 🎉");
-
-        // Show share modal for new listings
-        const fullArea = `${form.city.trim()}, ${form.state}`;
-        setListedProduct({
-          name: form.name,
-          brand: form.brand,
-          selling_price: newSellingPrice,
-          original_price: parseFloat(form.original_price),
-          category: form.category,
-          imageUrl: allImages[0] || "",
-          area: fullArea,
-        });
-        setShowShareModal(true);
-        return; // Don't navigate yet — let modal handle it
       }
       navigate("/dashboard");
     } catch (err: any) {
@@ -502,18 +482,6 @@ const Sell = () => {
           </p>
         </form>
       </div>
-
-      {/* Share modal shown after a new listing goes live */}
-      {listedProduct && (
-        <ListingShareModal
-          open={showShareModal}
-          onOpenChange={(open) => {
-            setShowShareModal(open);
-            if (!open) navigate("/dashboard");
-          }}
-          product={listedProduct}
-        />
-      )}
     </div>
   );
 };
