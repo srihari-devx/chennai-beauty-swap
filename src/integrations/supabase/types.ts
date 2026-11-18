@@ -442,6 +442,13 @@ export type Database = {
         }
         Returns: Json
       }
+      send_chat_notification: {
+        Args: {
+          p_chat_id: string
+          p_preview_text?: string
+        }
+        Returns: Json
+      }
       get_seller_rating: { Args: { _seller_id: string }; Returns: number }
       has_role: {
         Args: {

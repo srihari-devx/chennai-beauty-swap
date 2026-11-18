@@ -27,12 +27,19 @@ const showBrowserNotification = (notif: Notification) => {
   try {
     const notification = new window.Notification(notif.title, {
       body: notif.message,
-      icon: "/favicon.ico",
+      icon: "/swaptics_favicon.ico",
       tag: notif.id, // prevents duplicate popups
       silent: false,
     });
-    // Auto-close after 5 seconds
-    setTimeout(() => notification.close(), 5000);
+    notification.onclick = () => {
+      window.focus();
+      if (notif.related_id) {
+        window.location.href = `/chats/${notif.related_id}`;
+      }
+      notification.close();
+    };
+    // Auto-close after 6 seconds
+    setTimeout(() => notification.close(), 6000);
   } catch {
     // Fallback: some mobile browsers don't support constructor
   }
@@ -64,37 +71,48 @@ export const useNotifications = () => {
     requestNotificationPermission();
 
     const channel = supabase
-      .channel("notifications-realtime")
+      .channel(`notifications:${user.id}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
         (payload) => {
           const newNotif = payload.new as Notification;
-          setNotifications(prev => [newNotif, ...prev].slice(0, 20));
+          setNotifications(prev => [newNotif, ...prev.filter(n => n.id !== newNotif.id)].slice(0, 20));
           setUnreadCount(prev => prev + 1);
 
-          // In-app toast notification
-          if (newNotif.type === "message") {
-            toast(newNotif.title, {
-              description: newNotif.message,
-              action: {
-                label: "View",
-                onClick: () => {
-                  if (newNotif.related_id) {
-                    window.location.href = `/chats/${newNotif.related_id}`;
+          // If user is already on this specific chat, don't show toast
+          const isCurrentlyInThisChat = newNotif.type === "message" &&
+            newNotif.related_id &&
+            window.location.pathname.includes(`/chats/${newNotif.related_id}`);
+
+          if (!isCurrentlyInThisChat) {
+            // In-app toast notification
+            if (newNotif.type === "message") {
+              toast(newNotif.title, {
+                description: newNotif.message,
+                action: {
+                  label: "View",
+                  onClick: () => {
+                    if (newNotif.related_id) {
+                      window.location.href = `/chats/${newNotif.related_id}`;
+                    }
                   }
                 }
-              }
-            });
-          } else {
-            toast.info(newNotif.title, { description: newNotif.message });
-          }
+              });
+            } else {
+              toast.info(newNotif.title, { description: newNotif.message });
+            }
 
-          // Trigger browser push notification
-          showBrowserNotification(newNotif);
+            // Trigger browser push notification
+            showBrowserNotification(newNotif);
+          }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") {
+          console.warn("Notifications realtime channel error");
+        }
+      });
 
     return () => { supabase.removeChannel(channel); };
   }, [user, fetchNotifications]);

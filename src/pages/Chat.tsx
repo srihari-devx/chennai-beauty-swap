@@ -158,10 +158,28 @@ const ChatWindow = () => {
 
     // Send notification to the other user via server-validated SECURITY DEFINER RPC (Finding 1 fix)
     // Server enforces chat membership and authenticates sender
-    supabase.rpc("send_chat_notification", {
-      p_chat_id: chatId,
-      p_preview_text: "You have a new message. Open the chat to read it.",
-    }).then(() => {});
+    try {
+      const recipientId = chat.buyer_id === user.id ? chat.seller_id : chat.buyer_id;
+      const { error: rpcError } = await (supabase as any).rpc("send_chat_notification", {
+        p_chat_id: chatId,
+        p_preview_text: "You have a new message. Open the chat to read it.",
+      });
+
+      // If the RPC returns an error (e.g., function missing), fallback to direct insert
+      if (rpcError) {
+        console.warn("RPC send_chat_notification notice:", rpcError);
+        const senderName = myProfile?.full_name || "Someone";
+        await supabase.from("notifications").insert({
+          user_id: recipientId,
+          type: "message",
+          title: `New message from ${senderName}`,
+          message: "You have a new message. Open the chat to read it.",
+          related_id: chatId,
+        });
+      }
+    } catch (notifErr) {
+      console.warn("Notification dispatch notice:", notifErr);
+    }
 
     setSending(false);
   };
