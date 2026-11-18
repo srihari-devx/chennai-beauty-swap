@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, MessageCircle, MapPin, Shield, Sparkles, ChevronRight, ChevronDown, Mail, Newspaper, Calendar, Tag, Instagram } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
-import { cleanImageUrl } from "@/lib/utils";
+import { cleanImageUrl, slugify } from "@/lib/utils";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
@@ -23,6 +23,7 @@ import {
 /* ─── Article type (matches DB) ─── */
 interface Article {
   id: string;
+  slug?: string;
   title: string;
   content: string;
   excerpt: string | null;
@@ -70,11 +71,10 @@ const CarouselDots = ({ api }: { api: CarouselApi | undefined }) => {
           className="relative flex items-center justify-center w-12 h-12 cursor-pointer"
         >
           <span
-            className={`rounded-full transition-all duration-300 block ${
-              idx === selectedIndex
-                ? "w-6 h-2 bg-primary"
-                : "w-2 h-2 bg-primary/25 hover:bg-primary/40"
-            }`}
+            className={`rounded-full transition-all duration-300 block ${idx === selectedIndex
+              ? "w-6 h-2 bg-primary"
+              : "w-2 h-2 bg-primary/25 hover:bg-primary/40"
+              }`}
           />
         </button>
       ))}
@@ -576,7 +576,7 @@ const Index = () => {
                     key={article.id}
                     className="pl-3 basis-full sm:basis-1/2 lg:basis-1/3"
                   >
-                    <Link to={`/articles/${article.id}`} className="group block">
+                    <Link to={`/articles/${article.slug || slugify(article.title) || article.id}`} className="group block">
                       <div className="bg-card rounded-2xl border border-border shadow-card overflow-hidden hover:shadow-beauty transition-all duration-300 group-hover:-translate-y-1 h-full flex flex-col">
                         {/* Cover image */}
                         <div className="w-full h-40 overflow-hidden bg-muted">
@@ -590,9 +590,8 @@ const Index = () => {
                           {/* Meta */}
                           <div className="flex flex-wrap items-center gap-2 mb-2">
                             {article.category && (
-                              <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
-                                CATEGORY_COLORS[article.category] || "bg-muted text-muted-foreground"
-                              }`}>
+                              <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${CATEGORY_COLORS[article.category] || "bg-muted text-muted-foreground"
+                                }`}>
                                 <Tag className="w-2.5 h-2.5 inline mr-0.5" />
                                 {article.category.replace("-", " ")}
                               </span>

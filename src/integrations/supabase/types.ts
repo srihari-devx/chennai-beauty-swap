@@ -204,7 +204,7 @@ export type Database = {
       }
       products: {
         Row: {
-          area: Database["public"]["Enums"]["chennai_area"]
+          area: Database["public"]["Enums"]["chennai_area"] | string
           brand: string
           category: Database["public"]["Enums"]["product_category"]
           condition: Database["public"]["Enums"]["product_condition"]
@@ -223,7 +223,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          area?: Database["public"]["Enums"]["chennai_area"]
+          area?: Database["public"]["Enums"]["chennai_area"] | string
           brand: string
           category: Database["public"]["Enums"]["product_category"]
           condition: Database["public"]["Enums"]["product_condition"]
@@ -242,7 +242,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          area?: Database["public"]["Enums"]["chennai_area"]
+          area?: Database["public"]["Enums"]["chennai_area"] | string
           brand?: string
           category?: Database["public"]["Enums"]["product_category"]
           condition?: Database["public"]["Enums"]["product_condition"]
@@ -264,7 +264,7 @@ export type Database = {
       }
       profiles: {
         Row: {
-          area: Database["public"]["Enums"]["chennai_area"]
+          area: Database["public"]["Enums"]["chennai_area"] | string
           avatar_url: string | null
           created_at: string
           full_name: string
@@ -278,7 +278,7 @@ export type Database = {
           verification_submitted_at: string | null
         }
         Insert: {
-          area?: Database["public"]["Enums"]["chennai_area"]
+          area?: Database["public"]["Enums"]["chennai_area"] | string
           avatar_url?: string | null
           created_at?: string
           full_name: string
@@ -292,7 +292,7 @@ export type Database = {
           verification_submitted_at?: string | null
         }
         Update: {
-          area?: Database["public"]["Enums"]["chennai_area"]
+          area?: Database["public"]["Enums"]["chennai_area"] | string
           avatar_url?: string | null
           created_at?: string
           full_name?: string
@@ -436,6 +436,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_delete_user_cascade: {
+        Args: {
+          target_user_id: string
+        }
+        Returns: Json
+      }
       get_seller_rating: { Args: { _seller_id: string }; Returns: number }
       has_role: {
         Args: {

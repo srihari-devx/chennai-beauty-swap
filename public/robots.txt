@@ -6,4 +6,4 @@ Disallow: /profile/edit
 Disallow: /cbs-admin
 Disallow: /edit/
 
-Sitemap: https://swaptics.in/sitemap.xml
+Sitemap: https://www.swaptics.in/sitemap.xml

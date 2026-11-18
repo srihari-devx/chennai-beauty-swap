@@ -1,35 +1,36 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Swaptics | Buy & Sell Unused & Gently Used Cosmetics in India</title>
-    <link rel="icon" type="image/x-icon" href="/swaptics_favicon.ico" />
-    <meta name="description" 
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swaptics | Buy & Sell Unused & Gently Used Cosmetics in India</title>
+  <link rel="icon" type="image/x-icon" href="/swaptics_favicon.ico" />
+  <meta name="description"
     content="It didn't suit you. But it's perfect for someone nearby.
 India's hyperlocal marketplace to buy, sell, and swap unused & gently used beauty products. Connect with people in your own city. no payments, no delivery hassle." />
-    <meta name="author" content="Srihari" />
+  <meta name="author" content="Srihari" />
 
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VSFF1NL2ED"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-VSFF1NL2ED');
-    </script>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-VSFF1NL2ED"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-VSFF1NL2ED');
+  </script>
 
-    <!-- Microsoft Clarity -->
-    <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){
-          c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-          t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window, document, "clarity", "script", "y5dt47gyho");
-    </script>
+  <!-- Microsoft Clarity -->
+  <script type="text/javascript">
+    (function (c, l, a, r, i, t, y) {
+      c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) };
+      t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
+      y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, "clarity", "script", "y5dt47gyho");
+  </script>
 
-    <!-- Organization Schema (JSON-LD) -->
-    <script type="application/ld+json">
+  <!-- Organization Schema (JSON-LD) -->
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Organization",
@@ -60,39 +61,64 @@ India's hyperlocal marketplace to buy, sell, and swap unused & gently used beaut
       },
       "sameAs": [
         "https://www.instagram.com/swaptics.beauty/",
+        "https://www.youtube.com/@Swaptics.beauty",
         "https://in.pinterest.com/swapticsbeautystore/",
         "https://medium.com/@swaptics.beauty.store"
       ]
     }
     </script>
 
-    <!-- Inline critical CSS — instant background and font-family for above-the-fold -->
-    <style>
-      html { background: hsl(308 30% 98%); }
-      body { margin: 0; font-family: 'DM Sans', sans-serif; background: hsl(308 30% 98%); color: hsl(308 15% 20%); -webkit-font-smoothing: antialiased; }
-      h1, h2, h3 { font-family: 'Playfair Display', serif; }
-      .dark body, .dark html { background: hsl(308 15% 8%); color: hsl(308 25% 92%); }
-    </style>
+  <!-- Inline critical CSS — instant background and font-family for above-the-fold -->
+  <style>
+    html {
+      background: hsl(308 30% 98%);
+    }
 
-    <!-- Preload the optimized logo for fast LCP -->
-    <link rel="preload" as="image" type="image/webp" href="/logo.webp" />
+    body {
+      margin: 0;
+      font-family: 'DM Sans', sans-serif;
+      background: hsl(308 30% 98%);
+      color: hsl(308 15% 20%);
+      -webkit-font-smoothing: antialiased;
+    }
 
-    <!-- Font preconnect for faster loading -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Async font loading — no render blocking -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" /></noscript>
+    h1,
+    h2,
+    h3 {
+      font-family: 'Playfair Display', serif;
+    }
 
-    <meta property="og:title" content="Swaptics | Buy & Sell Unused & Gently Used Cosmetics in India" />
-    <meta property="og:description" content="It didn't suit you. But it's perfect for someone nearby." />
-    <meta property="og:type" content="website" />
+    .dark body,
+    .dark html {
+      background: hsl(308 15% 8%);
+      color: hsl(308 25% 92%);
+    }
+  </style>
 
-  </head>
+  <!-- Preload the optimized logo for fast LCP -->
+  <link rel="preload" as="image" type="image/webp" href="/logo.webp" />
 
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <!-- Font preconnect for faster loading -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Async font loading — no render blocking -->
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap"
+    media="print" onload="this.media='all'" />
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" />
+  </noscript>
+
+  <meta property="og:title" content="Swaptics | Buy & Sell Unused & Gently Used Cosmetics in India" />
+  <meta property="og:description" content="It didn't suit you. But it's perfect for someone nearby." />
+  <meta property="og:type" content="website" />
+
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
-

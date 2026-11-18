@@ -10,9 +10,10 @@ import {
   Users, Package, CheckCircle, TrendingUp, ShieldAlert,
   Clock, Trophy, UserPlus, Trash2, Activity, Newspaper, Plus, Edit, Eye, EyeOff,
   Star, Mail, MessageSquare, Copy, Send, ChevronLeft, ChevronRight, Sparkles,
-  Link2, CircleDot, Search
+  Link2, CircleDot, Search, ExternalLink
 } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
+import { slugify } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ import InfluencerInsightsTab from "@/components/admin/InfluencerInsightsTab";
 
 interface ArticleRow {
   id: string;
+  slug?: string;
   title: string;
   content: string;
   excerpt: string | null;
@@ -287,8 +289,9 @@ const Admin = () => {
         return;
       }
 
-      if (data && typeof data === "object" && "error" in data) {
-        toast.error(String((data as Record<string, unknown>).error));
+      const result = data as Record<string, unknown> | null;
+      if (result && typeof result === "object" && result.error) {
+        toast.error(String(result.error));
         return;
       }
 
@@ -527,8 +530,10 @@ const Admin = () => {
       return;
     }
     setSavingArticle(true);
+    const generatedSlug = slugify(articleForm.title.trim());
     const payload = {
       title: articleForm.title.trim().slice(0, 300),   // M-2 fix: enforce max length
+      slug: generatedSlug,
       content: articleForm.content.trim().slice(0, 50000),
       excerpt: articleForm.excerpt.trim().slice(0, 500) || null,
       category: articleForm.category,
@@ -1240,6 +1245,15 @@ const Admin = () => {
                             )}
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0">
+                            <Button size="sm" variant="ghost" asChild className="h-8 px-2" title="View live article">
+                              <a
+                                href={`/articles/${article.slug || slugify(article.title) || article.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </Button>
                             <Button size="sm" variant="ghost" onClick={() => togglePublish(article)} className="h-8 px-2" title={article.is_published ? "Unpublish" : "Publish"}>
                               {article.is_published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </Button>

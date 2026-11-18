@@ -62,7 +62,7 @@ const EditProfile = () => {
       .from("profiles")
       .update({
         full_name: fullName.trim(),
-        area: fullArea,
+        area: fullArea as any,
       })
       .eq("user_id", user.id);
 

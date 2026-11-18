@@ -92,7 +92,7 @@ const App = () => (
                     <Route path="/privacy" element={<TermsOfService defaultTab="privacy" />} />
                     <Route path="/grievance" element={<TermsOfService defaultTab="grievance" />} />
                     <Route path="/articles" element={<Articles />} />
-                    <Route path="/articles/:id" element={<ArticleDetail />} />
+                    <Route path="/articles/:slug" element={<ArticleDetail />} />
                     <Route path="/i/:slug" element={<ReferralRedirect />} />
                     <Route path="/influencer" element={
                       <ProtectedRoute>

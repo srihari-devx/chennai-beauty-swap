@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Upload, X, Camera, ArrowLeft, Lightbulb } from "lucide-react";
 import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, INDIAN_STATES } from "@/lib/constants";
 import { toast } from "sonner";
+import ListingSharePrompt from "@/components/ListingSharePrompt";
 
 const parseArea = (areaString: string) => {
   if (!areaString) return { city: "", state: "" };
@@ -33,6 +34,16 @@ const Sell = () => {
   const [removedExistingImages, setRemovedExistingImages] = useState<string[]>([]);
   const [showPhotoTips, setShowPhotoTips] = useState(false);
   const [originalSellingPrice, setOriginalSellingPrice] = useState<number | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [newListedProduct, setNewListedProduct] = useState<{
+    id: string;
+    name: string;
+    brand: string;
+    sellingPrice: number;
+    originalPrice: number;
+    image?: string;
+    area?: string;
+  } | null>(null);
   const [form, setForm] = useState({
     brand: "",
     name: "",
@@ -224,9 +235,10 @@ const Sell = () => {
         const { error } = await supabase.from("products").update(updateData).eq("id", id);
         if (error) throw error;
         toast.success("Product updated successfully! ✅");
+        navigate("/dashboard");
       } else {
         // Create new product
-        const { error } = await supabase.from("products").insert({
+        const { data: newProd, error } = await supabase.from("products").insert({
           seller_id: user.id,
           brand: form.brand,
           name: form.name,
@@ -238,11 +250,23 @@ const Sell = () => {
           reason_for_selling: form.reason_for_selling || null,
           images: allImages,
           area: fullArea as any,
-        });
+        }).select().single();
         if (error) throw error;
         toast.success("Product listed successfully! 🎉");
+
+        // The second a listing goes live, prompt the seller with a pre-formatted graphic
+        setNewListedProduct({
+          id: newProd?.id || "",
+          name: form.name,
+          brand: form.brand,
+          sellingPrice: newSellingPrice,
+          originalPrice: parseFloat(form.original_price),
+          image: allImages[0] || "",
+          area: fullArea,
+        });
+        setShowShareModal(true);
+        return;
       }
-      navigate("/dashboard");
     } catch (err: any) {
       toast.error(err.message || `Failed to ${isEditMode ? "update" : "list"} product`);
     } finally {
@@ -288,11 +312,10 @@ const Sell = () => {
               <button
                 type="button"
                 onClick={() => setShowPhotoTips(t => !t)}
-                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-all duration-200 cursor-pointer ${
-                  showPhotoTips
-                    ? "bg-primary/10 border-primary/30 text-primary"
-                    : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
-                }`}
+                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-all duration-200 cursor-pointer ${showPhotoTips
+                  ? "bg-primary/10 border-primary/30 text-primary"
+                  : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                  }`}
                 aria-expanded={showPhotoTips}
               >
                 <Lightbulb className="w-3.5 h-3.5" />
@@ -384,7 +407,7 @@ const Sell = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label>Brand <span className="text-destructive">*</span></Label>
-              <Input placeholder="e.g. Lakme, Maybelline" value={form.brand} onChange={e => setForm(f => ({ ...f, brand: e.target.value }))} required className="rounded-xl" maxLength={100} />
+                <Input placeholder="e.g. Lakme, Maybelline" value={form.brand} onChange={e => setForm(f => ({ ...f, brand: e.target.value }))} required className="rounded-xl" maxLength={100} />
               </div>
               <div className="space-y-1.5">
                 <Label>Product Name <span className="text-destructive">*</span></Label>
@@ -482,6 +505,23 @@ const Sell = () => {
           </p>
         </form>
       </div>
+
+      {/* Share Prompt Graphic Modal — triggers the second a listing goes live */}
+      {showShareModal && newListedProduct && (
+        <ListingSharePrompt
+          productId={newListedProduct.id}
+          productName={newListedProduct.name}
+          productBrand={newListedProduct.brand}
+          sellingPrice={newListedProduct.sellingPrice}
+          originalPrice={newListedProduct.originalPrice}
+          productImage={newListedProduct.image}
+          area={newListedProduct.area}
+          onClose={() => {
+            setShowShareModal(false);
+            navigate("/dashboard");
+          }}
+        />
+      )}
     </div>
   );
 };

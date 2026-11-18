@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { cleanImageUrl } from "@/lib/utils";
+import { cleanImageUrl, slugify } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useSEO } from "@/hooks/useSEO";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { toast } from "sonner";
 
 interface Article {
   id: string;
+  slug?: string;
   title: string;
   content: string;
   excerpt: string | null;
@@ -257,7 +258,7 @@ const ArticleContent = ({ content }: { content: string }) => {
 };
 
 const ArticleDetail = () => {
-  const { id } = useParams<{ id: string }>();
+  const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [article, setArticle] = useState<Article | null>(null);
   const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
@@ -265,27 +266,52 @@ const ArticleDetail = () => {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!slug) return;
     const fetchArticleData = async () => {
       setLoading(true);
       try {
-        // Fetch article
-        const { data: art, error } = await (supabase as any)
+        let art: Article | null = null;
+
+        // 1. Try querying by slug first
+        const { data: slugData, error: slugError } = await (supabase as any)
           .from("articles")
           .select("*")
-          .eq("id", id)
-          .single();
+          .eq("slug", slug)
+          .maybeSingle();
 
-        if (error) throw error;
+        if (!slugError && slugData) {
+          art = slugData as Article;
+        } else {
+          // 2. If not found by slug, fallback to querying by UUID (for backward-compatible links)
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+          if (isUuid) {
+            const { data: idData, error: idError } = await (supabase as any)
+              .from("articles")
+              .select("*")
+              .eq("id", slug)
+              .maybeSingle();
+
+            if (!idError && idData) {
+              art = idData as Article;
+              // If article has a valid SEO slug, redirect cleanly to the canonical slug URL
+              const targetSlug = art.slug || slugify(art.title);
+              if (targetSlug && targetSlug !== slug) {
+                navigate(`/articles/${targetSlug}`, { replace: true });
+                return;
+              }
+            }
+          }
+        }
+
         if (art) {
-          setArticle(art as Article);
+          setArticle(art);
 
           // Fetch related/recent articles (excluding current one)
           const { data: related } = await (supabase as any)
             .from("articles")
             .select("*")
             .eq("is_published", true)
-            .neq("id", id)
+            .neq("id", art.id)
             .order("created_at", { ascending: false })
             .limit(3);
 
@@ -300,14 +326,76 @@ const ArticleDetail = () => {
     };
 
     fetchArticleData();
-  }, [id]);
+  }, [slug, navigate]);
+
+  const articleCanonicalSlug = article?.slug || (article?.title ? slugify(article.title) : undefined);
+  const canonicalUrl = articleCanonicalSlug
+    ? `https://www.swaptics.in/articles/${articleCanonicalSlug}`
+    : undefined;
 
   // Use dynamic SEO
   useSEO({
-    title: article?.title,
-    description: article?.excerpt || article?.content.slice(0, 160),
+    title: article?.title ? `${article.title}` : "Beauty Article",
+    description: article?.excerpt || (article?.content ? article.content.slice(0, 160) : undefined),
     image: article?.cover_image_url || undefined,
+    url: canonicalUrl,
+    type: "article",
   });
+
+  // Inject Article Structured Data (JSON-LD) for Search Engine Rich Snippets
+  useEffect(() => {
+    if (!article) return;
+
+    const currentSlug = article.slug || slugify(article.title) || article.id;
+    const fullArticleUrl = `https://www.swaptics.in/articles/${currentSlug}`;
+
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "headline": article.title,
+      "description": article.excerpt || article.content.slice(0, 160),
+      "image": article.cover_image_url ? [cleanImageUrl(article.cover_image_url)] : ["https://www.swaptics.in/logo.png"],
+      "datePublished": article.created_at,
+      "dateModified": article.updated_at || article.created_at,
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": fullArticleUrl,
+      },
+      "author": {
+        "@type": "Organization",
+        "name": "Swaptics Team",
+        "url": "https://www.swaptics.in"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Swaptics",
+        "url": "https://www.swaptics.in",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://www.swaptics.in/logo.png"
+        }
+      },
+      ...(article.category && {
+        "articleSection": formatCategory(article.category),
+      }),
+      "inLanguage": "en-IN",
+    };
+
+    const scriptId = "article-schema-jsonld";
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = scriptId;
+      script.type = "application/ld+json";
+      document.head.appendChild(script);
+    }
+    script.text = JSON.stringify(jsonLd);
+
+    return () => {
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
+    };
+  }, [article]);
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -360,7 +448,7 @@ const ArticleDetail = () => {
           />
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
-        
+
         <div className="absolute bottom-0 inset-x-0">
           <div className="container max-w-4xl mx-auto px-4 pb-8">
             <button
@@ -397,7 +485,7 @@ const ArticleDetail = () => {
       {/* Article Content & Sidebar Layout */}
       <section className="container max-w-4xl mx-auto px-4 mt-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
+
           {/* Main Content */}
           <div className="lg:col-span-8 bg-card rounded-2xl border border-border p-6 md:p-8 shadow-card">
             {/* Meta Row */}
@@ -443,7 +531,7 @@ const ArticleDetail = () => {
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {copied ? "Copied!" : "Copy Link"}
                 </Button>
-                
+
                 <Button
                   size="sm"
                   variant="outline"
@@ -538,7 +626,7 @@ const ArticleDetail = () => {
               {relatedArticles.map((art) => (
                 <Link
                   key={art.id}
-                  to={`/articles/${art.id}`}
+                  to={`/articles/${art.slug || slugify(art.title) || art.id}`}
                   className="group bg-card rounded-2xl border border-border shadow-card overflow-hidden hover:shadow-beauty transition-all duration-300 hover:-translate-y-1 flex flex-col h-full"
                 >
                   <div className="w-full h-36 bg-muted overflow-hidden relative">

@@ -30,3 +30,20 @@ export function cleanImageUrl(url: string | null | undefined): string {
   
   return trimmedUrl;
 }
+
+/**
+ * Converts a string into an SEO-friendly URL slug.
+ * e.g., "5 Essential Skincare Tips for 2026!" -> "5-essential-skincare-tips-for-2026"
+ */
+export function slugify(text: string): string {
+  if (!text) return "";
+  return text
+    .toString()
+    .toLowerCase()
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // remove accents
+    .replace(/[^a-z0-9\s-]/g, "") // remove invalid characters
+    .replace(/[\s_-]+/g, "-") // collapse whitespace and underscores into single hyphens
+    .replace(/^-+|-+$/g, ""); // trim leading and trailing hyphens
+}

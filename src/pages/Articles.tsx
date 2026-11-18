@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { cleanImageUrl } from "@/lib/utils";
+import { cleanImageUrl, slugify } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 
 interface Article {
   id: string;
+  slug?: string;
   title: string;
   content: string;
   excerpt: string | null;
@@ -161,7 +162,7 @@ const Articles = () => {
                   >
                     {/* Cover image */}
                     <div className="w-full md:w-1/3 min-h-[160px] md:h-auto overflow-hidden bg-muted">
-                      <Link to={`/articles/${article.id}`} className="block h-full">
+                      <Link to={`/articles/${article.slug || slugify(article.title) || article.id}`} className="block h-full">
                         <ArticleImage
                           src={article.cover_image_url || ""}
                           alt={article.title}
@@ -199,7 +200,7 @@ const Articles = () => {
 
                         {/* Title */}
                         <h2 className="font-display text-xl md:text-2xl font-bold text-foreground mb-3 leading-snug group-hover:text-primary transition-colors">
-                          <Link to={`/articles/${article.id}`}>
+                          <Link to={`/articles/${article.slug || slugify(article.title) || article.id}`}>
                             {article.title}
                           </Link>
                         </h2>
@@ -208,7 +209,7 @@ const Articles = () => {
                       {/* Read more link */}
                       <div>
                         <Link
-                          to={`/articles/${article.id}`}
+                          to={`/articles/${article.slug || slugify(article.title) || article.id}`}
                           className="mt-4 inline-flex items-center gap-1.5 text-primary text-sm font-semibold hover:underline transition-all"
                         >
                           Read More <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
