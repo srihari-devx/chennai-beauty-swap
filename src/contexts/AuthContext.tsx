@@ -12,6 +12,8 @@ interface Profile {
   is_verified: boolean;
   is_salon_partner?: boolean;
   salon_name?: string | null;
+  is_retail_partner?: boolean;
+  retail_store_name?: string | null;
 }
 
 interface AuthContextType {

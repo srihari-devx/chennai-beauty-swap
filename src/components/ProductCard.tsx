@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { MapPin, MessageCircle, Sparkles } from "lucide-react";
+import { MapPin, MessageCircle, Package, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ConditionBadge from "@/components/ConditionBadge";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import SalonPartnerBadge from "@/components/SalonPartnerBadge";
+import PartnerBadge from "@/components/PartnerBadge";
 import WishlistButton from "@/components/WishlistButton";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,6 +21,7 @@ interface ProductCardProps {
     is_sold: boolean;
     category: string;
     seller_id: string;
+    units_available?: number | null;
     previous_price?: number | null;
     original_price?: number | null;
     price_reduced_at?: string | null;
@@ -30,6 +31,8 @@ interface ProductCardProps {
       is_verified?: boolean;
       is_salon_partner?: boolean;
       salon_name?: string | null;
+      is_retail_partner?: boolean;
+      retail_store_name?: string | null;
     } | null;
   };
   showChatButton?: boolean;
@@ -38,6 +41,7 @@ interface ProductCardProps {
   sellerVerified?: boolean;
   sellerBadges?: string[];
   salonName?: string | null;
+  storeName?: string | null;
 }
 
 const ProductCard = ({
@@ -48,6 +52,7 @@ const ProductCard = ({
   sellerVerified,
   sellerBadges = [],
   salonName,
+  storeName,
 }: ProductCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -57,7 +62,14 @@ const ProductCard = ({
   const isInfluencer = sellerBadges.includes("influencer");
   const isSalonPartner =
     sellerBadges.includes("salon_partner") || Boolean(product.profiles?.is_salon_partner);
+  const isRetailPartner =
+    sellerBadges.includes("retail_partner") || Boolean(product.profiles?.is_retail_partner);
   const resolvedSalonName = salonName || product.profiles?.salon_name;
+  const resolvedStoreName = storeName || product.profiles?.retail_store_name;
+  const unitsAvailable =
+    !product.is_sold && product.units_available != null && product.units_available >= 1
+      ? product.units_available
+      : null;
 
   const handleChat = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -159,10 +171,25 @@ const ProductCard = ({
             </div>
           </div>
 
-          {/* Verified Salon Partner badge visible under every listing they post */}
+          {/* Partner badges visible under every listing they post */}
           {isSalonPartner && (
-            <div className="mb-2.5">
-              <SalonPartnerBadge variant="card" salonName={resolvedSalonName} />
+            <div className="mb-2">
+              <PartnerBadge type="salon" variant="card" partnerName={resolvedSalonName} />
+            </div>
+          )}
+          {isRetailPartner && (
+            <div className="mb-2">
+              <PartnerBadge type="retail" variant="card" partnerName={resolvedStoreName} />
+            </div>
+          )}
+
+          {/* Units available indicator */}
+          {unitsAvailable !== null && (
+            <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/50 rounded-lg px-2 py-1">
+              <Package className="w-3 h-3 flex-shrink-0" />
+              <span>
+                {unitsAvailable} {unitsAvailable === 1 ? "unit" : "units"} available
+              </span>
             </div>
           )}
 

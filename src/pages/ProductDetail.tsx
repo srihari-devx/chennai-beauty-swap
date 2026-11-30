@@ -3,11 +3,11 @@ import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { MapPin, Calendar, ChevronLeft, ChevronRight, MessageCircle, Flag, Star, Heart } from "lucide-react";
+import { MapPin, Calendar, ChevronLeft, ChevronRight, MessageCircle, Flag, Star, Heart, Package } from "lucide-react";
 import ConditionBadge from "@/components/ConditionBadge";
 import StarRating from "@/components/StarRating";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import SalonPartnerBadge from "@/components/SalonPartnerBadge";
+import PartnerBadge from "@/components/PartnerBadge";
 import TrustScore from "@/components/TrustScore";
 import SellerBadges from "@/components/SellerBadges";
 import MeetupSpots from "@/components/MeetupSpots";
@@ -36,10 +36,12 @@ const ProductDetail = () => {
   const [reportReason, setReportReason] = useState("");
   const reportSectionRef = useRef<HTMLDivElement>(null);
 
-  const { score: trustScore, badges: sellerBadges, isVerified, isSalonPartner, salonName } = useTrustScore(product?.seller_id);
+  const { score: trustScore, badges: sellerBadges, isVerified, isSalonPartner, salonName, isRetailPartner, storeName } = useTrustScore(product?.seller_id);
   const { isWishlisted, toggleWishlist } = useWishlist();
   const resolvedIsSalonPartner = isSalonPartner || Boolean(sellerProfile?.is_salon_partner);
   const resolvedSalonName = salonName || sellerProfile?.salon_name;
+  const resolvedIsRetailPartner = isRetailPartner || Boolean(sellerProfile?.is_retail_partner);
+  const resolvedStoreName = storeName || sellerProfile?.retail_store_name;
 
   // Finding 13: Route-level dynamic SEO metadata
   useSEO({
@@ -317,7 +319,37 @@ const ProductDetail = () => {
                   {product.area}
                 </span>
               </div>
+              {!product.is_sold && product.units_available != null && product.units_available >= 1 && (
+                <div className="flex justify-between text-sm pt-1 border-t border-border/60">
+                  <span className="text-muted-foreground">Units Available</span>
+                  <span className="font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+                    <Package className="w-3.5 h-3.5" />
+                    {product.units_available} {product.units_available === 1 ? "unit" : "units"} in stock
+                  </span>
+                </div>
+              )}
             </div>
+
+            {!product.is_sold && product.units_available != null && product.units_available >= 1 && (
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-800/50 bg-indigo-50/70 dark:bg-indigo-950/30 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      Units Available
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {resolvedIsRetailPartner ? "Genuine retail stock ready for dispatch / meetup" : "Multiple units available from this seller"}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-base font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                  {product.units_available} {product.units_available === 1 ? "unit" : "units"}
+                </span>
+              </div>
+            )}
 
             {product.reason_for_selling && (
               <div>
@@ -326,9 +358,12 @@ const ProductDetail = () => {
               </div>
             )}
 
-            {/* Verified Salon Partner prominence badge (visible to all buyers, logged in or guest) */}
+            {/* Verified Partner prominence badges (visible to all buyers, logged in or guest) */}
             {resolvedIsSalonPartner && (
-              <SalonPartnerBadge variant="prominent" salonName={resolvedSalonName} />
+              <PartnerBadge type="salon" variant="prominent" partnerName={resolvedSalonName} />
+            )}
+            {resolvedIsRetailPartner && (
+              <PartnerBadge type="retail" variant="prominent" partnerName={resolvedStoreName} />
             )}
 
             {/* Seller Info */}
@@ -351,7 +386,7 @@ const ProductDetail = () => {
                   <TrustScore score={trustScore} />
                 </div>
                 {sellerBadges.length > 0 && (
-                  <SellerBadges badges={sellerBadges} salonName={resolvedSalonName} />
+                  <SellerBadges badges={sellerBadges} salonName={resolvedSalonName} storeName={resolvedStoreName} />
                 )}
               </div>
             )}

@@ -5,9 +5,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Upload, X, Camera, ArrowLeft, Lightbulb } from "lucide-react";
+import { Upload, X, Camera, ArrowLeft, Lightbulb, Building2, Package } from "lucide-react";
 import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, INDIAN_STATES } from "@/lib/constants";
 import { toast } from "sonner";
+import { useTrustScore } from "@/hooks/useTrustScore";
 import ListingSharePrompt from "@/components/ListingSharePrompt";
 
 const parseArea = (areaString: string) => {
@@ -26,6 +27,9 @@ const Sell = () => {
   const { id } = useParams(); // present when editing
   const isEditMode = !!id;
   const { user, profile } = useAuth();
+  const { isRetailPartner: isRetailBadgePartner, storeName: retailBadgeStoreName } = useTrustScore(user?.id);
+  const isRetailPartner = isRetailBadgePartner || Boolean(profile?.is_retail_partner);
+  const resolvedStoreName = retailBadgeStoreName || profile?.retail_store_name;
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEditMode);
   const [images, setImages] = useState<File[]>([]);
@@ -53,6 +57,7 @@ const Sell = () => {
     original_price: "",
     selling_price: "",
     reason_for_selling: "",
+    units_available: "",
     city: "",
     state: "",
   });
@@ -63,6 +68,12 @@ const Sell = () => {
       setForm(f => ({ ...f, city, state }));
     }
   }, [profile]);
+
+  useEffect(() => {
+    if (isRetailPartner && !isEditMode) {
+      setForm(f => (f.units_available === "" ? { ...f, units_available: "1" } : f));
+    }
+  }, [isRetailPartner, isEditMode]);
 
   // Fetch existing product data in edit mode
   useEffect(() => {
@@ -98,6 +109,7 @@ const Sell = () => {
         original_price: String(product.original_price),
         selling_price: String(product.selling_price),
         reason_for_selling: product.reason_for_selling || "",
+        units_available: product.units_available != null ? String(product.units_available) : "",
         city,
         state,
       });
@@ -188,6 +200,20 @@ const Sell = () => {
     if (form.name.trim().length > 200) { toast.error("Product name is too long (max 200 characters)."); return; }
     if (form.reason_for_selling && form.reason_for_selling.length > 1000) { toast.error("Reason is too long (max 1000 characters)."); return; }
 
+    let parsedUnits: number | null | undefined;
+    if (isRetailPartner || form.units_available.trim() !== "") {
+      if (form.units_available.trim() === "") {
+        if (isEditMode) parsedUnits = null;
+      } else {
+        const unitsNum = Number(form.units_available);
+        if (!Number.isInteger(unitsNum) || unitsNum < 1 || unitsNum > 10000) {
+          toast.error("Units available must be a whole number between 1 and 10,000.");
+          return;
+        }
+        parsedUnits = unitsNum;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -224,6 +250,7 @@ const Sell = () => {
           reason_for_selling: form.reason_for_selling || null,
           images: allImages,
           area: fullArea as any,
+          ...(parsedUnits !== undefined ? { units_available: parsedUnits } : {}),
         };
 
         // If price was reduced, track it
@@ -250,6 +277,7 @@ const Sell = () => {
           reason_for_selling: form.reason_for_selling || null,
           images: allImages,
           area: fullArea as any,
+          ...(parsedUnits !== undefined ? { units_available: parsedUnits } : {}),
         }).select().single();
         if (error) throw error;
         toast.success("Product listed successfully! 🎉");
@@ -484,6 +512,43 @@ const Sell = () => {
                 maxLength={1000}
               />
             </div>
+
+            {(isRetailPartner || form.units_available !== "") && (
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 p-4 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+                    <Building2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <Label htmlFor="unitsAvailable" className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                      Units Available
+                      {resolvedStoreName && (
+                        <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                          · {resolvedStoreName}
+                        </span>
+                      )}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Show buyers how many genuine units of this item your store currently has in stock.
+                    </p>
+                  </div>
+                </div>
+                <div className="relative max-w-[200px]">
+                  <Package className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-600" />
+                  <Input
+                    id="unitsAvailable"
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step={1}
+                    placeholder="e.g. 10"
+                    value={form.units_available}
+                    onChange={e => setForm(f => ({ ...f, units_available: e.target.value }))}
+                    className="pl-9 rounded-xl bg-background"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <Button

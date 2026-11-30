@@ -220,6 +220,7 @@ export type Database = {
           reason_for_selling: string | null
           seller_id: string
           selling_price: number
+          units_available: number | null
           updated_at: string
         }
         Insert: {
@@ -239,6 +240,7 @@ export type Database = {
           reason_for_selling?: string | null
           seller_id: string
           selling_price: number
+          units_available?: number | null
           updated_at?: string
         }
         Update: {
@@ -258,6 +260,7 @@ export type Database = {
           reason_for_selling?: string | null
           seller_id?: string
           selling_price?: number
+          units_available?: number | null
           updated_at?: string
         }
         Relationships: []
@@ -270,8 +273,10 @@ export type Database = {
           full_name: string
           gender: string | null
           id: string
+          is_retail_partner: boolean
           is_salon_partner: boolean
           is_verified: boolean | null
+          retail_store_name: string | null
           salon_name: string | null
           updated_at: string
           user_id: string
@@ -286,8 +291,10 @@ export type Database = {
           full_name: string
           gender?: string | null
           id?: string
+          is_retail_partner?: boolean
           is_salon_partner?: boolean
           is_verified?: boolean | null
+          retail_store_name?: string | null
           salon_name?: string | null
           updated_at?: string
           user_id: string
@@ -302,8 +309,10 @@ export type Database = {
           full_name?: string
           gender?: string | null
           id?: string
+          is_retail_partner?: boolean
           is_salon_partner?: boolean
           is_verified?: boolean | null
+          retail_store_name?: string | null
           salon_name?: string | null
           updated_at?: string
           user_id?: string
@@ -375,6 +384,7 @@ export type Database = {
           earned_at: string
           id: string
           salon_name: string | null
+          store_name: string | null
           user_id: string
         }
         Insert: {
@@ -382,6 +392,7 @@ export type Database = {
           earned_at?: string
           id?: string
           salon_name?: string | null
+          store_name?: string | null
           user_id: string
         }
         Update: {
@@ -389,6 +400,7 @@ export type Database = {
           earned_at?: string
           id?: string
           salon_name?: string | null
+          store_name?: string | null
           user_id?: string
         }
         Relationships: []
@@ -463,6 +475,14 @@ export type Database = {
           target_user_id: string
           p_is_partner: boolean
           p_salon_name?: string | null
+        }
+        Returns: Json
+      }
+      admin_set_retail_partner: {
+        Args: {
+          target_user_id: string
+          p_is_partner: boolean
+          p_store_name?: string | null
         }
         Returns: Json
       }

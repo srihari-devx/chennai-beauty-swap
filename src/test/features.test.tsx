@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import PriceRangeFilter from "@/components/PriceRangeFilter";
 import SalonPartnerBadge from "@/components/SalonPartnerBadge";
+import PartnerBadge from "@/components/PartnerBadge";
 import ProductCard from "@/components/ProductCard";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -132,5 +133,38 @@ describe("ProductCard Verified Salon Partner display", () => {
     );
 
     expect(screen.queryByText("Verified Salon Partner")).not.toBeInTheDocument();
+  });
+
+  it("renders Verified Retail Partner badge, store name, and units available under retail listings", () => {
+    const retailProduct = {
+      ...sampleProduct,
+      id: "prod-retail-1",
+      units_available: 12,
+    };
+
+    render(
+      <MemoryRouter>
+        <TooltipProvider>
+          <ProductCard
+            product={retailProduct}
+            sellerBadges={["retail_partner"]}
+            storeName="Glow Beauty Emporium"
+          />
+        </TooltipProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("Verified Retail Partner")).toBeInTheDocument();
+    expect(screen.getByText("Glow Beauty Emporium")).toBeInTheDocument();
+    expect(screen.getByText("12 units available")).toBeInTheDocument();
+  });
+});
+
+describe("PartnerBadge retail variant", () => {
+  it("renders Verified Retail Partner positioning copy in prominent variant", () => {
+    render(<PartnerBadge type="retail" variant="prominent" partnerName="Aura Cosmetics Store" />);
+    expect(screen.getByText("Verified Retail Partner")).toBeInTheDocument();
+    expect(screen.getByText("Aura Cosmetics Store")).toBeInTheDocument();
+    expect(screen.getByText(/genuine, authentic stock/i)).toBeInTheDocument();
   });
 });

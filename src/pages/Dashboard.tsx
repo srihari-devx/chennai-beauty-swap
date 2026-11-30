@@ -9,7 +9,7 @@ import ConditionBadge from "@/components/ConditionBadge";
 import StarRating from "@/components/StarRating";
 import TrustScore from "@/components/TrustScore";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import SalonPartnerBadge from "@/components/SalonPartnerBadge";
+import PartnerBadge from "@/components/PartnerBadge";
 import SellerBadges from "@/components/SellerBadges";
 import ProductCard from "@/components/ProductCard";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
@@ -29,11 +29,14 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [wishlistBadgeMap, setWishlistBadgeMap] = useState<Record<string, string[]>>({});
   const [wishlistSalonMap, setWishlistSalonMap] = useState<Record<string, string>>({});
+  const [wishlistStoreMap, setWishlistStoreMap] = useState<Record<string, string>>({});
 
-  const { score: trustScore, badges: sellerBadges, isVerified, isSalonPartner, salonName } = useTrustScore(user?.id);
+  const { score: trustScore, badges: sellerBadges, isVerified, isSalonPartner, salonName, isRetailPartner, storeName } = useTrustScore(user?.id);
   const { wishlistIds, isWishlisted, toggleWishlist } = useWishlist();
   const resolvedIsSalonPartner = isSalonPartner || Boolean(profile?.is_salon_partner);
   const resolvedSalonName = salonName || profile?.salon_name;
+  const resolvedIsRetailPartner = isRetailPartner || Boolean(profile?.is_retail_partner);
+  const resolvedStoreName = storeName || profile?.retail_store_name;
 
   const fetchData = async () => {
     if (!user) return;
@@ -72,6 +75,7 @@ const Dashboard = () => {
       setWishlistProducts([]);
       setWishlistBadgeMap({});
       setWishlistSalonMap({});
+      setWishlistStoreMap({});
       return;
     }
     const fetchWishlistProducts = async () => {
@@ -80,9 +84,10 @@ const Dashboard = () => {
       const items = data || [];
       setWishlistProducts(items);
       if (items.length > 0) {
-        const { badgeMap, salonNameMap } = await fetchSellerBadgesMap(items.map((p: any) => p.seller_id));
+        const { badgeMap, salonNameMap, storeNameMap } = await fetchSellerBadgesMap(items.map((p: any) => p.seller_id));
         setWishlistBadgeMap(badgeMap);
         setWishlistSalonMap(salonNameMap);
+        setWishlistStoreMap(storeNameMap);
       }
     };
     fetchWishlistProducts();
@@ -141,11 +146,14 @@ const Dashboard = () => {
             </div>
           </div>
           {resolvedIsSalonPartner && (
-            <SalonPartnerBadge variant="prominent" salonName={resolvedSalonName} className="mb-4" />
+            <PartnerBadge type="salon" variant="prominent" partnerName={resolvedSalonName} className="mb-3" />
+          )}
+          {resolvedIsRetailPartner && (
+            <PartnerBadge type="retail" variant="prominent" partnerName={resolvedStoreName} className="mb-4" />
           )}
           <div className="flex items-center gap-3 flex-wrap">
             <TrustScore score={trustScore} />
-            <SellerBadges badges={sellerBadges} salonName={resolvedSalonName} />
+            <SellerBadges badges={sellerBadges} salonName={resolvedSalonName} storeName={resolvedStoreName} />
             <Button variant="outline" size="sm" onClick={() => navigate("/profile/edit")} className="rounded-xl ml-auto border-border">
               <Edit className="w-3.5 h-3.5 mr-2" />
               Edit Profile
@@ -207,13 +215,23 @@ const Dashboard = () => {
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           <span className="text-primary font-bold text-sm">₹{product.selling_price}</span>
                           <ConditionBadge condition={product.condition} />
+                          {!product.is_sold && product.units_available != null && product.units_available >= 1 && (
+                            <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/70 px-2 py-0.5 rounded-full">
+                              {product.units_available} {product.units_available === 1 ? "unit" : "units"} available
+                            </span>
+                          )}
                           {product.is_sold && (
                             <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Sold</span>
                           )}
                         </div>
-                        {resolvedIsSalonPartner && (
-                          <div className="mt-1.5">
-                            <SalonPartnerBadge variant="inline" salonName={resolvedSalonName} />
+                        {(resolvedIsSalonPartner || resolvedIsRetailPartner) && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {resolvedIsSalonPartner && (
+                              <PartnerBadge type="salon" variant="inline" partnerName={resolvedSalonName} />
+                            )}
+                            {resolvedIsRetailPartner && (
+                              <PartnerBadge type="retail" variant="inline" partnerName={resolvedStoreName} />
+                            )}
                           </div>
                         )}
                       </div>
@@ -270,6 +288,7 @@ const Dashboard = () => {
                     onToggleWishlist={toggleWishlist}
                     sellerBadges={wishlistBadgeMap[product.seller_id] || []}
                     salonName={wishlistSalonMap[product.seller_id]}
+                    storeName={wishlistStoreMap[product.seller_id]}
                   />
                 ))}
               </div>

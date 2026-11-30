@@ -7,22 +7,23 @@ export const useTrustScore = (sellerId: string | undefined) => {
   const [isVerified, setIsVerified] = useState(false);
   const [isSalonPartner, setIsSalonPartner] = useState(false);
   const [salonName, setSalonName] = useState<string | null>(null);
+  const [isRetailPartner, setIsRetailPartner] = useState(false);
+  const [storeName, setStoreName] = useState<string | null>(null);
 
   useEffect(() => {
     if (!sellerId) return;
 
     const calculate = async () => {
-      // Query profiles with graceful fallback in case salon columns migration hasn't run yet
-      let profilePromise = supabase
+      // Query profiles & seller_badges with graceful fallbacks if partner migrations aren't applied yet
+      const profilePromise = supabase
         .from("profiles")
-        .select("is_verified, created_at, is_salon_partner, salon_name")
+        .select("is_verified, created_at, is_salon_partner, salon_name, is_retail_partner, retail_store_name")
         .eq("user_id", sellerId)
         .single();
 
-      // Query seller_badges (publicly readable even when logged out)
-      let badgesPromise = (supabase as any)
+      const badgesPromise = (supabase as any)
         .from("seller_badges")
-        .select("badge_type, salon_name")
+        .select("badge_type, salon_name, store_name")
         .eq("user_id", sellerId);
 
       const [profileResInitial, ratingsRes, soldRes, badgesResInitial] = await Promise.all([
@@ -33,22 +34,39 @@ export const useTrustScore = (sellerId: string | undefined) => {
       ]);
 
       let profile: any = profileResInitial.data;
-      if (profileResInitial.error && profileResInitial.error.message?.includes("salon")) {
-        const fallbackProfile = await supabase
+      if (profileResInitial.error && /salon|retail/i.test(profileResInitial.error.message || "")) {
+        const midProfile = await supabase
           .from("profiles")
-          .select("is_verified, created_at")
+          .select("is_verified, created_at, is_salon_partner, salon_name")
           .eq("user_id", sellerId)
           .single();
-        profile = fallbackProfile.data;
+        if (midProfile.error) {
+          const fallbackProfile = await supabase
+            .from("profiles")
+            .select("is_verified, created_at")
+            .eq("user_id", sellerId)
+            .single();
+          profile = fallbackProfile.data;
+        } else {
+          profile = midProfile.data;
+        }
       }
 
       let badgeRows: any[] = badgesResInitial.data || [];
       if (badgesResInitial.error) {
-        const fallbackBadges = await supabase
+        const midBadges = await (supabase as any)
           .from("seller_badges")
-          .select("badge_type")
+          .select("badge_type, salon_name")
           .eq("user_id", sellerId);
-        badgeRows = fallbackBadges.data || [];
+        if (midBadges.error) {
+          const fallbackBadges = await supabase
+            .from("seller_badges")
+            .select("badge_type")
+            .eq("user_id", sellerId);
+          badgeRows = fallbackBadges.data || [];
+        } else {
+          badgeRows = midBadges.data || [];
+        }
       }
 
       let total = 0;
@@ -56,13 +74,13 @@ export const useTrustScore = (sellerId: string | undefined) => {
       const soldCount = soldRes.data?.length || 0;
       const badgeList = badgeRows.map((b: any) => b.badge_type);
       const salonBadge = badgeRows.find((b: any) => b.badge_type === "salon_partner");
-
-      const resolvedIsSalon = Boolean(salonBadge || profile?.is_salon_partner);
-      const resolvedSalonName = salonBadge?.salon_name || profile?.salon_name || null;
+      const retailBadge = badgeRows.find((b: any) => b.badge_type === "retail_partner");
 
       setIsVerified(Boolean(profile?.is_verified));
-      setIsSalonPartner(resolvedIsSalon);
-      setSalonName(resolvedSalonName);
+      setIsSalonPartner(Boolean(salonBadge || profile?.is_salon_partner));
+      setSalonName(salonBadge?.salon_name || profile?.salon_name || null);
+      setIsRetailPartner(Boolean(retailBadge || profile?.is_retail_partner));
+      setStoreName(retailBadge?.store_name || profile?.retail_store_name || null);
 
       // Verified seller (+30) + invoice verification (+20)
       if (profile?.is_verified) total += 50;
@@ -89,5 +107,5 @@ export const useTrustScore = (sellerId: string | undefined) => {
     calculate();
   }, [sellerId]);
 
-  return { score, badges, isVerified, isSalonPartner, salonName };
+  return { score, badges, isVerified, isSalonPartner, salonName, isRetailPartner, storeName };
 };

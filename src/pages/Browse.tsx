@@ -25,6 +25,7 @@ const Browse = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [sellerBadgeMap, setSellerBadgeMap] = useState<Record<string, string[]>>({});
   const [salonNameMap, setSalonNameMap] = useState<Record<string, string>>({});
+  const [storeNameMap, setStoreNameMap] = useState<Record<string, string>>({});
   const [influencerIds, setInfluencerIds] = useState<Set<string>>(new Set());
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -129,15 +130,17 @@ const Browse = () => {
 
     setLoading(false);
 
-    // Batch-fetch seller badges and Verified Salon Partner names across results + recommendations
+    // Batch-fetch seller badges, Salon Partner names, and Retail Partner store names
     const allSellerIds = [...results, ...recResults].map((p: any) => p.seller_id);
     if (allSellerIds.length > 0) {
-      const { badgeMap, salonNameMap: salons } = await fetchSellerBadgesMap(allSellerIds);
+      const { badgeMap, salonNameMap: salons, storeNameMap: stores } = await fetchSellerBadgesMap(allSellerIds);
       setSellerBadgeMap(badgeMap);
       setSalonNameMap(salons);
+      setStoreNameMap(stores);
     } else {
       setSellerBadgeMap({});
       setSalonNameMap({});
+      setStoreNameMap({});
     }
   }, [search, category, condition, area, priceRange, sortWithInfluencerPriority]);
 
@@ -403,6 +406,7 @@ const Browse = () => {
                     product={product}
                     sellerBadges={sellerBadgeMap[product.seller_id] || []}
                     salonName={salonNameMap[product.seller_id]}
+                    storeName={storeNameMap[product.seller_id]}
                   />
                 ))}
               </div>
@@ -421,6 +425,7 @@ const Browse = () => {
                         product={product}
                         sellerBadges={sellerBadgeMap[product.seller_id] || []}
                         salonName={salonNameMap[product.seller_id]}
+                        storeName={storeNameMap[product.seller_id]}
                       />
                     ))}
                   </div>
@@ -454,6 +459,7 @@ const Browse = () => {
                         product={product}
                         sellerBadges={sellerBadgeMap[product.seller_id] || []}
                         salonName={salonNameMap[product.seller_id]}
+                        storeName={storeNameMap[product.seller_id]}
                       />
                     ))}
                   </div>

@@ -10,7 +10,7 @@ import {
   Users, Package, CheckCircle, TrendingUp, ShieldAlert,
   Clock, Trophy, UserPlus, Trash2, Activity, Newspaper, Plus, Edit, Eye, EyeOff,
   Star, Mail, MessageSquare, Copy, Send, ChevronLeft, ChevronRight, Sparkles,
-  Link2, CircleDot, Search, ExternalLink, Store, BadgeCheck, MapPin
+  Link2, CircleDot, Search, ExternalLink, Store, Building2, BadgeCheck, MapPin
 } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { slugify } from "@/lib/utils";
@@ -90,6 +90,7 @@ const Admin = () => {
   const [managingUserId, setManagingUserId] = useState<string | null>(null);
   const [userBadges, setUserBadges] = useState<Record<string, string[]>>({});
   const [salonNames, setSalonNames] = useState<Record<string, string>>({});
+  const [storeNames, setStoreNames] = useState<Record<string, string>>({});
   const [userEmails, setUserEmails] = useState<Record<string, string>>({});
   const [userSearch, setUserSearch] = useState("");
   const [userPage, setUserPage] = useState(1);
@@ -97,10 +98,10 @@ const Admin = () => {
   const [productSearch, setProductSearch] = useState("");
   const PAGE_SIZE = 10;
 
-  // Salon Partner dialog state
-  const [salonDialogUser, setSalonDialogUser] = useState<any | null>(null);
-  const [salonNameInput, setSalonNameInput] = useState("");
-  const [savingSalon, setSavingSalon] = useState(false);
+  // Unified Partner Dialog state (handles both Verified Salon Partner and Verified Retail Partner)
+  const [partnerDialog, setPartnerDialog] = useState<{ user: any; type: "salon" | "retail" } | null>(null);
+  const [partnerNameInput, setPartnerNameInput] = useState("");
+  const [savingPartner, setSavingPartner] = useState(false);
 
   // Articles state
   const [articlesList, setArticlesList] = useState<ArticleRow[]>([]);
@@ -214,25 +215,27 @@ const Admin = () => {
       });
     setLeaderboard(topSellers);
 
-    // Fetch user badges & Verified Salon Partner names
-    const { badgeMap, salonNameMap } = await fetchSellerBadgesMap(
+    // Fetch user badges, Verified Salon Partner names, and Verified Retail Partner store names
+    const { badgeMap, salonNameMap, storeNameMap } = await fetchSellerBadgesMap(
       allProfiles.map((p: any) => p.user_id)
     );
-    // Merge any salon_name set directly on profiles
     const mergedSalonNames: Record<string, string> = { ...salonNameMap };
+    const mergedStoreNames: Record<string, string> = { ...storeNameMap };
     allProfiles.forEach((p: any) => {
-      if (p.is_salon_partner && p.salon_name && !mergedSalonNames[p.user_id]) {
-        mergedSalonNames[p.user_id] = p.salon_name;
-      }
       if (p.is_salon_partner) {
+        if (p.salon_name && !mergedSalonNames[p.user_id]) mergedSalonNames[p.user_id] = p.salon_name;
         if (!badgeMap[p.user_id]) badgeMap[p.user_id] = [];
-        if (!badgeMap[p.user_id].includes("salon_partner")) {
-          badgeMap[p.user_id].push("salon_partner");
-        }
+        if (!badgeMap[p.user_id].includes("salon_partner")) badgeMap[p.user_id].push("salon_partner");
+      }
+      if (p.is_retail_partner) {
+        if (p.retail_store_name && !mergedStoreNames[p.user_id]) mergedStoreNames[p.user_id] = p.retail_store_name;
+        if (!badgeMap[p.user_id]) badgeMap[p.user_id] = [];
+        if (!badgeMap[p.user_id].includes("retail_partner")) badgeMap[p.user_id].push("retail_partner");
       }
     });
     setUserBadges(badgeMap);
     setSalonNames(mergedSalonNames);
+    setStoreNames(mergedStoreNames);
 
     // Fetch user emails via admin SECURITY DEFINER RPC
     const { data: emailsData, error: emailsError } = await supabase.rpc("admin_get_user_emails");
@@ -464,31 +467,61 @@ const Admin = () => {
     }
   };
 
-  const openSalonDialog = (userRow: any) => {
-    setSalonDialogUser(userRow);
-    setSalonNameInput(salonNames[userRow.user_id] || userRow.salon_name || "");
+  const PARTNER_META = {
+    salon: {
+      title: "Verified Salon Partner",
+      badgeType: "salon_partner",
+      fieldLabel: "Salon Name *",
+      placeholder: "e.g. Toni & Guy Adyar, Naturals Salon...",
+      rpc: "admin_set_salon_partner" as const,
+      paramKey: "p_salon_name",
+      profileFlagKey: "is_salon_partner",
+      profileNameKey: "salon_name",
+    },
+    retail: {
+      title: "Verified Retail Partner",
+      badgeType: "retail_partner",
+      fieldLabel: "Store / Business Name *",
+      placeholder: "e.g. Glow Beauty Emporium, Aura Cosmetics Store...",
+      rpc: "admin_set_retail_partner" as const,
+      paramKey: "p_store_name",
+      profileFlagKey: "is_retail_partner",
+      profileNameKey: "retail_store_name",
+    },
   };
 
-  const handleSaveSalonPartner = async (isPartner: boolean) => {
-    if (!salonDialogUser) return;
-    const targetId = salonDialogUser.user_id;
-    const trimmedName = salonNameInput.trim();
+  const openPartnerDialog = (userRow: any, type: "salon" | "retail") => {
+    setPartnerDialog({ user: userRow, type });
+    const existingName =
+      type === "salon"
+        ? salonNames[userRow.user_id] || userRow.salon_name || ""
+        : storeNames[userRow.user_id] || userRow.retail_store_name || "";
+    setPartnerNameInput(existingName);
+  };
+
+  const handleSavePartner = async (isPartner: boolean) => {
+    if (!partnerDialog) return;
+    const { user: targetUser, type } = partnerDialog;
+    const meta = PARTNER_META[type];
+    const targetId = targetUser.user_id;
+    const trimmedName = partnerNameInput.trim();
 
     if (isPartner && !trimmedName) {
-      toast.error("Please enter the salon name.");
+      toast.error(`Please enter the ${type === "salon" ? "salon" : "store"} name.`);
       return;
     }
 
-    setSavingSalon(true);
+    setSavingPartner(true);
     try {
-      const { error } = await supabase.rpc("admin_set_salon_partner", {
+      const args: Record<string, any> = {
         target_user_id: targetId,
         p_is_partner: isPartner,
-        p_salon_name: isPartner ? trimmedName : null,
-      });
+        [meta.paramKey]: isPartner ? trimmedName : null,
+      };
+      const { error } = await (supabase as any).rpc(meta.rpc, args);
 
       if (error) {
-        toast.error(error.message || "Failed to update Verified Salon Partner status.");
+        toast.error(error.message || `Failed to update ${meta.title} status.`);
         return;
       }
 
@@ -497,16 +530,17 @@ const Admin = () => {
         if (isPartner) {
           return {
             ...prev,
-            [targetId]: current.includes("salon_partner") ? current : [...current, "salon_partner"],
+            [targetId]: current.includes(meta.badgeType) ? current : [...current, meta.badgeType],
           };
         }
         return {
           ...prev,
-          [targetId]: current.filter(b => b !== "salon_partner"),
+          [targetId]: current.filter(b => b !== meta.badgeType),
         };
       });
 
-      setSalonNames(prev => {
+      const updateNameMap = type === "salon" ? setSalonNames : setStoreNames;
+      updateNameMap(prev => {
         const updated = { ...prev };
         if (isPartner) updated[targetId] = trimmedName;
         else delete updated[targetId];
@@ -516,22 +550,20 @@ const Admin = () => {
       setUsers(prev =>
         prev.map(u =>
           u.user_id === targetId
-            ? { ...u, is_salon_partner: isPartner, salon_name: isPartner ? trimmedName : null }
+            ? { ...u, [meta.profileFlagKey]: isPartner, [meta.profileNameKey]: isPartner ? trimmedName : null }
             : u
         )
       );
 
       toast.success(
-        isPartner
-          ? `Verified Salon Partner granted (${trimmedName})`
-          : "Verified Salon Partner status revoked"
+        isPartner ? `${meta.title} granted (${trimmedName})` : `${meta.title} status revoked`
       );
-      setSalonDialogUser(null);
-      setSalonNameInput("");
+      setPartnerDialog(null);
+      setPartnerNameInput("");
     } catch (err: any) {
-      toast.error(err?.message || "Failed to update Salon Partner status.");
+      toast.error(err?.message || `Failed to update ${meta.title} status.`);
     } finally {
-      setSavingSalon(false);
+      setSavingPartner(false);
     }
   };
 
@@ -937,11 +969,13 @@ const Admin = () => {
                     const q = userSearch.toLowerCase();
                     const email = (userEmails[u.user_id] || "").toLowerCase();
                     const salon = (salonNames[u.user_id] || u.salon_name || "").toLowerCase();
+                    const store = (storeNames[u.user_id] || u.retail_store_name || "").toLowerCase();
                     return (
                       (u.full_name || "").toLowerCase().includes(q) ||
                       email.includes(q) ||
                       (u.area || "").toLowerCase().includes(q) ||
-                      salon.includes(q)
+                      salon.includes(q) ||
+                      store.includes(q)
                     );
                   })
                 : users;
@@ -953,7 +987,7 @@ const Admin = () => {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     type="text"
-                    placeholder="Search users by name, email ID, area, or salon name..."
+                    placeholder="Search users by name, email ID, area, salon, or retail store..."
                     value={userSearch}
                     onChange={e => { setUserSearch(e.target.value); setUserPage(1); }}
                     className="pl-9"
@@ -977,7 +1011,9 @@ const Admin = () => {
                           const badges = userBadges[u.user_id] || [];
                           const hasInfluencerBadge = badges.includes("influencer");
                           const isSalon = badges.includes("salon_partner") || Boolean(u.is_salon_partner);
+                          const isRetail = badges.includes("retail_partner") || Boolean(u.is_retail_partner);
                           const salonName = salonNames[u.user_id] || u.salon_name;
+                          const storeName = storeNames[u.user_id] || u.retail_store_name;
                           const infRecord = influencersList.find(inf => inf.user_id === u.user_id);
                           const isUserAdmin = admins.some(a => a.user_id === u.user_id);
 
@@ -1000,6 +1036,11 @@ const Admin = () => {
                                             <BadgeCheck className="w-3.5 h-3.5 fill-emerald-600 text-white flex-shrink-0" />
                                           </span>
                                         )}
+                                        {isRetail && (
+                                          <span title="Verified Retail Partner" className="inline-flex">
+                                            <BadgeCheck className="w-3.5 h-3.5 fill-indigo-600 text-white flex-shrink-0" />
+                                          </span>
+                                        )}
                                       </div>
                                       {email ? (
                                         <p className="text-xs text-muted-foreground font-normal truncate max-w-[230px]">
@@ -1013,6 +1054,11 @@ const Admin = () => {
                                       {isSalon && salonName && (
                                         <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
                                           Salon: {salonName}
+                                        </p>
+                                      )}
+                                      {isRetail && storeName && (
+                                        <p className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium truncate">
+                                          Store: {storeName}
                                         </p>
                                       )}
                                     </div>
@@ -1082,7 +1128,12 @@ const Admin = () => {
                                         Verified Salon Partner{salonName ? `: ${salonName}` : ""}
                                       </span>
                                     )}
-                                    {!isUserAdmin && !infRecord && !hasInfluencerBadge && !isSalon && (
+                                    {isRetail && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                                        Verified Retail Partner{storeName ? `: ${storeName}` : ""}
+                                      </span>
+                                    )}
+                                    {!isUserAdmin && !infRecord && !hasInfluencerBadge && !isSalon && !isRetail && (
                                       <span className="text-[11px] text-muted-foreground">Standard Member</span>
                                     )}
                                   </div>
@@ -1105,7 +1156,7 @@ const Admin = () => {
                                   {hasInfluencerBadge ? "Influencer" : "Grant"}
                                 </button>
                                 <button
-                                  onClick={() => openSalonDialog(u)}
+                                  onClick={() => openPartnerDialog(u, "salon")}
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
                                     isSalon
                                       ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm hover:shadow-md"
@@ -1119,6 +1170,22 @@ const Admin = () => {
                                 >
                                   <Store className="w-3 h-3" />
                                   {isSalon ? "Salon Partner ✓" : "Salon"}
+                                </button>
+                                <button
+                                  onClick={() => openPartnerDialog(u, "retail")}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
+                                    isRetail
+                                      ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm hover:shadow-md"
+                                      : "bg-muted text-muted-foreground hover:bg-muted/80 border border-border"
+                                  }`}
+                                  title={
+                                    isRetail
+                                      ? `Verified Retail Partner (${storeName || "Manage"})`
+                                      : "Grant Verified Retail Partner badge"
+                                  }
+                                >
+                                  <Building2 className="w-3 h-3" />
+                                  {isRetail ? "Retail Partner ✓" : "Retail"}
                                 </button>
                               </div>
                             </td>
@@ -1737,77 +1804,99 @@ const Admin = () => {
         )}
       </div>
 
-      {/* Verified Salon Partner Dialog */}
-      <Dialog
-        open={!!salonDialogUser}
-        onOpenChange={(open) => {
-          if (!open && !savingSalon) {
-            setSalonDialogUser(null);
-            setSalonNameInput("");
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-display">
-              <Store className="w-5 h-5 text-emerald-600" />
-              Verified Salon Partner
-            </DialogTitle>
-            <DialogDescription>
-              {salonDialogUser
-                ? `Assign or update the salon name for ${salonDialogUser.full_name}${
-                    userEmails[salonDialogUser.user_id] ? ` (${userEmails[salonDialogUser.user_id]})` : ""
-                  }. This badge appears on their Swaptics profile and under every listing they post.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="salonNameInput">Salon Name *</Label>
-              <Input
-                id="salonNameInput"
-                placeholder="e.g. Toni & Guy Adyar, Naturals Salon..."
-                value={salonNameInput}
-                onChange={(e) => setSalonNameInput(e.target.value)}
-                maxLength={120}
-              />
-            </div>
-          </div>
-          <DialogFooter className="gap-2 sm:gap-2">
-            {salonDialogUser &&
-              ((userBadges[salonDialogUser.user_id] || []).includes("salon_partner") ||
-                salonDialogUser.is_salon_partner) && (
+      {/* Unified Verified Salon / Retail Partner Dialog */}
+      {(() => {
+        const activeMeta = partnerDialog ? PARTNER_META[partnerDialog.type] : null;
+        const targetUser = partnerDialog?.user;
+        const hasExistingBadge = Boolean(
+          partnerDialog &&
+            activeMeta &&
+            ((userBadges[targetUser.user_id] || []).includes(activeMeta.badgeType) ||
+              targetUser[activeMeta.profileFlagKey])
+        );
+        return (
+          <Dialog
+            open={!!partnerDialog}
+            onOpenChange={(open) => {
+              if (!open && !savingPartner) {
+                setPartnerDialog(null);
+                setPartnerNameInput("");
+              }
+            }}
+          >
+            <DialogContent className="sm:max-w-md rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 font-display">
+                  {partnerDialog?.type === "retail" ? (
+                    <Building2 className="w-5 h-5 text-indigo-600" />
+                  ) : (
+                    <Store className="w-5 h-5 text-emerald-600" />
+                  )}
+                  {activeMeta?.title}
+                </DialogTitle>
+                <DialogDescription>
+                  {targetUser && activeMeta
+                    ? `Assign or update the ${partnerDialog?.type === "retail" ? "store name" : "salon name"} for ${targetUser.full_name}${
+                        userEmails[targetUser.user_id] ? ` (${userEmails[targetUser.user_id]})` : ""
+                      }. This badge appears on their Swaptics profile and under every listing they post.`
+                    : ""}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="partnerNameInput">{activeMeta?.fieldLabel}</Label>
+                  <Input
+                    id="partnerNameInput"
+                    placeholder={activeMeta?.placeholder}
+                    value={partnerNameInput}
+                    onChange={(e) => setPartnerNameInput(e.target.value)}
+                    maxLength={120}
+                  />
+                </div>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                {hasExistingBadge && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={savingPartner}
+                    onClick={() => handleSavePartner(false)}
+                  >
+                    Revoke Badge
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="destructive"
-                  disabled={savingSalon}
-                  onClick={() => handleSaveSalonPartner(false)}
+                  variant="outline"
+                  disabled={savingPartner}
+                  onClick={() => {
+                    setPartnerDialog(null);
+                    setPartnerNameInput("");
+                  }}
                 >
-                  Revoke Badge
+                  Cancel
                 </Button>
-              )}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={savingSalon}
-              onClick={() => {
-                setSalonDialogUser(null);
-                setSalonNameInput("");
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={savingSalon || !salonNameInput.trim()}
-              onClick={() => handleSaveSalonPartner(true)}
-              className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-0"
-            >
-              {savingSalon ? "Saving..." : "Save Salon Partner"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                <Button
+                  type="button"
+                  disabled={savingPartner || !partnerNameInput.trim()}
+                  onClick={() => handleSavePartner(true)}
+                  className={
+                    partnerDialog?.type === "retail"
+                      ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-0"
+                      : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-0"
+                  }
+                >
+                  {savingPartner
+                    ? "Saving..."
+                    : partnerDialog?.type === "retail"
+                      ? "Save Retail Partner"
+                      : "Save Salon Partner"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 };

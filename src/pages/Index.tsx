@@ -145,6 +145,7 @@ const ProductCarousel = ({
   toggleWishlist,
   badgeMap = {},
   salonNameMap = {},
+  storeNameMap = {},
 }: {
   products: any[];
   setApi: (api: CarouselApi) => void;
@@ -153,6 +154,7 @@ const ProductCarousel = ({
   toggleWishlist: (id: string) => Promise<boolean>;
   badgeMap?: Record<string, string[]>;
   salonNameMap?: Record<string, string>;
+  storeNameMap?: Record<string, string>;
 }) => (
   <div>
     <Carousel
@@ -172,6 +174,7 @@ const ProductCarousel = ({
               onToggleWishlist={toggleWishlist}
               sellerBadges={badgeMap[product.seller_id] || []}
               salonName={salonNameMap[product.seller_id]}
+              storeName={storeNameMap[product.seller_id]}
             />
           </CarouselItem>
         ))}
@@ -201,6 +204,7 @@ const Index = () => {
   const [showEmail, setShowEmail] = useState(false);
   const [sellerBadgeMap, setSellerBadgeMap] = useState<Record<string, string[]>>({});
   const [salonNameMap, setSalonNameMap] = useState<Record<string, string>>({});
+  const [storeNameMap, setStoreNameMap] = useState<Record<string, string>>({});
   const [influencerIds, setInfluencerIds] = useState<Set<string>>(new Set());
 
   // Fetch influencer user_ids on mount for priority sorting
@@ -314,15 +318,16 @@ const Index = () => {
     fetchArticles();
   }, []);
 
-  // Fetch seller badges and Verified Salon Partner names for all displayed products
+  // Fetch seller badges, Verified Salon Partner names, and Retail Partner store names
   useEffect(() => {
     const allProducts = [...recentProducts, ...nearbyProducts, ...trendingProducts];
     if (allProducts.length === 0) return;
     const sellerIds = allProducts.map(p => p.seller_id);
     const fetchBadges = async () => {
-      const { badgeMap, salonNameMap: salons } = await fetchSellerBadgesMap(sellerIds);
+      const { badgeMap, salonNameMap: salons, storeNameMap: stores } = await fetchSellerBadgesMap(sellerIds);
       setSellerBadgeMap(badgeMap);
       setSalonNameMap(salons);
+      setStoreNameMap(stores);
     };
     fetchBadges();
   }, [recentProducts, nearbyProducts, trendingProducts]);
@@ -501,7 +506,7 @@ const Index = () => {
                 <Link to={`/browse?area=${profile?.area}`}>See All <ChevronRight className="w-4 h-4" /></Link>
               </Button>
             </div>
-            <ProductCarousel products={nearbyProducts} setApi={setNearbyApi} api={nearbyApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
+            <ProductCarousel products={nearbyProducts} setApi={setNearbyApi} api={nearbyApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} storeNameMap={storeNameMap} />
           </div>
         </section>
       )}
@@ -519,7 +524,7 @@ const Index = () => {
                 <Link to="/browse">See All <ChevronRight className="w-4 h-4" /></Link>
               </Button>
             </div>
-            <ProductCarousel products={trendingProducts} setApi={setTrendingApi} api={trendingApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
+            <ProductCarousel products={trendingProducts} setApi={setTrendingApi} api={trendingApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} storeNameMap={storeNameMap} />
           </div>
         </section>
       )}
@@ -537,7 +542,7 @@ const Index = () => {
             </Button>
           </div>
           {recentProducts.length > 0 ? (
-            <ProductCarousel products={recentProducts} setApi={setRecentApi} api={recentApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
+            <ProductCarousel products={recentProducts} setApi={setRecentApi} api={recentApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} storeNameMap={storeNameMap} />
           ) : (
             <div className="text-center py-16 bg-background rounded-2xl border border-dashed border-border">
               <div className="text-4xl mb-3">✨</div>
