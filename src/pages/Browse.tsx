@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import PriceRangeFilter from "@/components/PriceRangeFilter";
+import PriceRangeFilter, { PriceFilterRange } from "@/components/PriceRangeFilter";
 import { Search, SlidersHorizontal, X, Sparkles } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, INDIAN_STATES } from "@/lib/constants";
+import { fetchSellerBadgesMap } from "@/lib/badges";
 import { useSEO } from "@/hooks/useSEO";
 
 const Browse = () => {
@@ -19,9 +20,11 @@ const Browse = () => {
   const [category, setCategory] = useState(searchParams.get("category") || "");
   const [condition, setCondition] = useState("");
   const [area, setArea] = useState("");
-  const [priceRange, setPriceRange] = useState([0, 5000]);
+  const [priceRange, setPriceRange] = useState<PriceFilterRange>([0, null]);
+  const [sliderMaxPrice, setSliderMaxPrice] = useState(10000);
   const [showFilters, setShowFilters] = useState(false);
   const [sellerBadgeMap, setSellerBadgeMap] = useState<Record<string, string[]>>({});
+  const [salonNameMap, setSalonNameMap] = useState<Record<string, string>>({});
   const [influencerIds, setInfluencerIds] = useState<Set<string>>(new Set());
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -33,18 +36,29 @@ const Browse = () => {
     type: "website",
   });
 
-  // Fetch influencer user_ids on mount for priority sorting
+  // Fetch influencer user_ids and max product price on mount
   useEffect(() => {
-    const fetchInfluencerIds = async () => {
-      const { data } = await supabase
-        .from("influencers")
-        .select("user_id")
-        .eq("status", "active");
-      if (data) {
-        setInfluencerIds(new Set(data.map((d: any) => d.user_id)));
+    const fetchInitialMeta = async () => {
+      const [infRes, maxPriceRes] = await Promise.all([
+        supabase.from("influencers").select("user_id").eq("status", "active"),
+        supabase
+          .from("products")
+          .select("selling_price")
+          .eq("is_sold", false)
+          .order("selling_price", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (infRes.data) {
+        setInfluencerIds(new Set(infRes.data.map((d: any) => d.user_id)));
+      }
+      if (maxPriceRes.data?.selling_price) {
+        const highest = Number(maxPriceRes.data.selling_price);
+        setSliderMaxPrice(Math.max(10000, Math.ceil(highest / 1000) * 1000));
       }
     };
-    fetchInfluencerIds();
+    fetchInitialMeta();
   }, []);
 
   // Sort helper: influencer-owned products first, then the rest (preserving original order within each group)
@@ -59,67 +73,75 @@ const Browse = () => {
     setLoading(true);
     const term = searchTerm !== undefined ? searchTerm : search;
 
-    let query = supabase
-      .from("products")
-      .select("*")
-      .eq("is_sold", false)
-      .order("created_at", { ascending: false });
+    const buildQuery = () => {
+      let query = supabase
+        .from("products")
+        .select("*")
+        .eq("is_sold", false)
+        .order("created_at", { ascending: false });
 
-    if (category) query = query.eq("category", category as any);
-    if (condition) query = query.eq("condition", condition as any);
-    if (area) query = query.ilike("area", `%${area}%`);
-    query = query.gte("selling_price", priceRange[0]).lte("selling_price", priceRange[1]);
-    if (term) {
-      // Split term into individual words
-      const words = term.trim().split(/\s+/).filter(Boolean);
-      if (words.length > 0) {
-        // Create an OR condition for EVERY word across multiple fields
-        // e.g. "Lakme foundation" -> name.ilike.%Lakme%, brand.ilike.%Lakme%, name.ilike.%foundation% ...
-        const orConditions = words.flatMap(w => [
-          `name.ilike.%${w}%`,
-          `brand.ilike.%${w}%`,
-          `reason_for_selling.ilike.%${w}%`
-        ]).join(',');
-        query = query.or(orConditions);
+      if (category) query = query.eq("category", category as any);
+      if (condition) query = query.eq("condition", condition as any);
+      if (area) query = query.ilike("area", `%${area}%`);
+      if (priceRange[0] > 0) query = query.gte("selling_price", priceRange[0]);
+      if (priceRange[1] !== null) query = query.lte("selling_price", priceRange[1]);
+      if (term) {
+        // Split term into individual words
+        const words = term.trim().split(/\s+/).filter(Boolean);
+        if (words.length > 0) {
+          // Create an OR condition for EVERY word across multiple fields
+          // e.g. "Lakme foundation" -> name.ilike.%Lakme%, brand.ilike.%Lakme%, name.ilike.%foundation% ...
+          const orConditions = words.flatMap(w => [
+            `name.ilike.%${w}%`,
+            `brand.ilike.%${w}%`,
+            `reason_for_selling.ilike.%${w}%`
+          ]).join(',');
+          query = query.or(orConditions);
+        }
       }
+      return query;
+    };
+
+    // Paginate in batches of 1000 so products past PostgREST's default 1000-row cap are all loaded
+    const results: any[] = [];
+    const BATCH_SIZE = 1000;
+    for (let from = 0; ; from += BATCH_SIZE) {
+      const { data, error } = await buildQuery().range(from, from + BATCH_SIZE - 1);
+      if (error || !data || data.length === 0) break;
+      results.push(...data);
+      if (data.length < BATCH_SIZE) break;
     }
 
-    const { data } = await query;
-    const results = data || [];
     // Apply influencer priority sorting
     const sortedResults = sortWithInfluencerPriority(results);
     setProducts(sortedResults);
 
     // Fetch recommendations when there's a search term
+    let recResults: any[] = [];
     if (term && results.length > 0) {
-      await fetchRecommendations(results, term);
+      recResults = await fetchRecommendations(results, term);
     } else if (term && results.length === 0) {
       // No exact matches — show recommendations from all products
-      await fetchFallbackRecommendations(term);
+      recResults = await fetchFallbackRecommendations(term);
     } else {
       setRecommendations([]);
     }
 
     setLoading(false);
 
-    // Batch-fetch seller badges
-    const allFetched = [...results, ...(results.length > 0 ? [] : [])];
-    const sellerIds = [...new Set(results.map((p: any) => p.seller_id))];
-    if (sellerIds.length > 0) {
-      const { data: badgesData } = await (supabase as any)
-        .from("seller_badges")
-        .select("user_id, badge_type")
-        .in("user_id", sellerIds);
-      const map: Record<string, string[]> = {};
-      (badgesData || []).forEach((b: any) => {
-        if (!map[b.user_id]) map[b.user_id] = [];
-        map[b.user_id].push(b.badge_type);
-      });
-      setSellerBadgeMap(map);
+    // Batch-fetch seller badges and Verified Salon Partner names across results + recommendations
+    const allSellerIds = [...results, ...recResults].map((p: any) => p.seller_id);
+    if (allSellerIds.length > 0) {
+      const { badgeMap, salonNameMap: salons } = await fetchSellerBadgesMap(allSellerIds);
+      setSellerBadgeMap(badgeMap);
+      setSalonNameMap(salons);
+    } else {
+      setSellerBadgeMap({});
+      setSalonNameMap({});
     }
   }, [search, category, condition, area, priceRange, sortWithInfluencerPriority]);
 
-  const fetchRecommendations = async (matchedProducts: any[], searchTerm: string) => {
+  const fetchRecommendations = async (matchedProducts: any[], _searchTerm: string) => {
     // Get categories and price range from matched products
     const matchedIds = new Set(matchedProducts.map(p => p.id));
     const matchedCategories = [...new Set(matchedProducts.map(p => p.category))];
@@ -139,8 +161,9 @@ const Browse = () => {
 
     const { data: recData } = await recQuery;
     // Filter out products already in results
-    const recs = (recData || []).filter(p => !matchedIds.has(p.id));
-    setRecommendations(sortWithInfluencerPriority(recs.slice(0, 6)));
+    const recs = sortWithInfluencerPriority((recData || []).filter(p => !matchedIds.has(p.id)).slice(0, 6));
+    setRecommendations(recs);
+    return recs;
   };
 
   const fetchFallbackRecommendations = async (searchTerm: string) => {
@@ -162,7 +185,9 @@ const Browse = () => {
     }
 
     const { data } = await query;
-    setRecommendations(sortWithInfluencerPriority(data || []));
+    const recs = sortWithInfluencerPriority(data || []);
+    setRecommendations(recs);
+    return recs;
   };
 
   // Debounced search effect
@@ -190,11 +215,12 @@ const Browse = () => {
     setCategory("");
     setCondition("");
     setArea("");
-    setPriceRange([0, 5000]);
+    setPriceRange([0, null]);
     setSearch("");
   };
 
-  const activeFilters = [category, condition, area].filter(Boolean).length;
+  const hasPriceFilter = priceRange[0] > 0 || priceRange[1] !== null;
+  const activeFilters = [category, condition, area, hasPriceFilter].filter(Boolean).length;
 
   const FilterPanel = () => (
     <div className="space-y-6">
@@ -260,7 +286,7 @@ const Browse = () => {
         value={priceRange}
         onChange={setPriceRange}
         min={0}
-        max={5000}
+        max={sliderMaxPrice}
         step={50}
       />
 
@@ -372,7 +398,12 @@ const Browse = () => {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {products.map((product) => (
-                  <ProductCard key={product.id} product={product} sellerBadges={sellerBadgeMap[product.seller_id] || []} />
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    sellerBadges={sellerBadgeMap[product.seller_id] || []}
+                    salonName={salonNameMap[product.seller_id]}
+                  />
                 ))}
               </div>
 
@@ -385,7 +416,12 @@ const Browse = () => {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {recommendations.map((product) => (
-                      <ProductCard key={product.id} product={product} sellerBadges={sellerBadgeMap[product.seller_id] || []} />
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        sellerBadges={sellerBadgeMap[product.seller_id] || []}
+                        salonName={salonNameMap[product.seller_id]}
+                      />
                     ))}
                   </div>
                 </div>
@@ -413,7 +449,12 @@ const Browse = () => {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {recommendations.map((product) => (
-                      <ProductCard key={product.id} product={product} sellerBadges={sellerBadgeMap[product.seller_id] || []} />
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        sellerBadges={sellerBadgeMap[product.seller_id] || []}
+                        salonName={salonNameMap[product.seller_id]}
+                      />
                     ))}
                   </div>
                 </div>

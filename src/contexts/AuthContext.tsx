@@ -10,6 +10,8 @@ interface Profile {
   avatar_url: string | null;
   gender: string | null;
   is_verified: boolean;
+  is_salon_partner?: boolean;
+  salon_name?: string | null;
 }
 
 interface AuthContextType {

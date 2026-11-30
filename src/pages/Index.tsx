@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, MessageCircle, MapPin, Shield, Sparkles, ChevronRight, ChevronDown, Mail, Newspaper, Calendar, Tag, Instagram } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { cleanImageUrl, slugify } from "@/lib/utils";
+import { fetchSellerBadgesMap } from "@/lib/badges";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
@@ -143,6 +144,7 @@ const ProductCarousel = ({
   isWishlisted,
   toggleWishlist,
   badgeMap = {},
+  salonNameMap = {},
 }: {
   products: any[];
   setApi: (api: CarouselApi) => void;
@@ -150,6 +152,7 @@ const ProductCarousel = ({
   isWishlisted: (id: string) => boolean;
   toggleWishlist: (id: string) => Promise<boolean>;
   badgeMap?: Record<string, string[]>;
+  salonNameMap?: Record<string, string>;
 }) => (
   <div>
     <Carousel
@@ -168,6 +171,7 @@ const ProductCarousel = ({
               isWishlisted={isWishlisted(product.id)}
               onToggleWishlist={toggleWishlist}
               sellerBadges={badgeMap[product.seller_id] || []}
+              salonName={salonNameMap[product.seller_id]}
             />
           </CarouselItem>
         ))}
@@ -196,6 +200,7 @@ const Index = () => {
   const [latestArticles, setLatestArticles] = useState<Article[]>([]);
   const [showEmail, setShowEmail] = useState(false);
   const [sellerBadgeMap, setSellerBadgeMap] = useState<Record<string, string[]>>({});
+  const [salonNameMap, setSalonNameMap] = useState<Record<string, string>>({});
   const [influencerIds, setInfluencerIds] = useState<Set<string>>(new Set());
 
   // Fetch influencer user_ids on mount for priority sorting
@@ -309,22 +314,15 @@ const Index = () => {
     fetchArticles();
   }, []);
 
-  // Fetch seller badges for all displayed products
+  // Fetch seller badges and Verified Salon Partner names for all displayed products
   useEffect(() => {
     const allProducts = [...recentProducts, ...nearbyProducts, ...trendingProducts];
     if (allProducts.length === 0) return;
-    const uniqueSellerIds = [...new Set(allProducts.map(p => p.seller_id))];
+    const sellerIds = allProducts.map(p => p.seller_id);
     const fetchBadges = async () => {
-      const { data } = await (supabase as any)
-        .from("seller_badges")
-        .select("user_id, badge_type")
-        .in("user_id", uniqueSellerIds);
-      const map: Record<string, string[]> = {};
-      (data || []).forEach((b: any) => {
-        if (!map[b.user_id]) map[b.user_id] = [];
-        map[b.user_id].push(b.badge_type);
-      });
-      setSellerBadgeMap(map);
+      const { badgeMap, salonNameMap: salons } = await fetchSellerBadgesMap(sellerIds);
+      setSellerBadgeMap(badgeMap);
+      setSalonNameMap(salons);
     };
     fetchBadges();
   }, [recentProducts, nearbyProducts, trendingProducts]);
@@ -503,7 +501,7 @@ const Index = () => {
                 <Link to={`/browse?area=${profile?.area}`}>See All <ChevronRight className="w-4 h-4" /></Link>
               </Button>
             </div>
-            <ProductCarousel products={nearbyProducts} setApi={setNearbyApi} api={nearbyApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} />
+            <ProductCarousel products={nearbyProducts} setApi={setNearbyApi} api={nearbyApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
           </div>
         </section>
       )}
@@ -521,7 +519,7 @@ const Index = () => {
                 <Link to="/browse">See All <ChevronRight className="w-4 h-4" /></Link>
               </Button>
             </div>
-            <ProductCarousel products={trendingProducts} setApi={setTrendingApi} api={trendingApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} />
+            <ProductCarousel products={trendingProducts} setApi={setTrendingApi} api={trendingApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
           </div>
         </section>
       )}
@@ -539,7 +537,7 @@ const Index = () => {
             </Button>
           </div>
           {recentProducts.length > 0 ? (
-            <ProductCarousel products={recentProducts} setApi={setRecentApi} api={recentApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} />
+            <ProductCarousel products={recentProducts} setApi={setRecentApi} api={recentApi} isWishlisted={isWishlisted} toggleWishlist={toggleWishlist} badgeMap={sellerBadgeMap} salonNameMap={salonNameMap} />
           ) : (
             <div className="text-center py-16 bg-background rounded-2xl border border-dashed border-border">
               <div className="text-4xl mb-3">✨</div>

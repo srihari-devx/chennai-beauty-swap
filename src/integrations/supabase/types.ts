@@ -270,7 +270,9 @@ export type Database = {
           full_name: string
           gender: string | null
           id: string
+          is_salon_partner: boolean
           is_verified: boolean | null
+          salon_name: string | null
           updated_at: string
           user_id: string
           verification_document_url: string | null
@@ -284,7 +286,9 @@ export type Database = {
           full_name: string
           gender?: string | null
           id?: string
+          is_salon_partner?: boolean
           is_verified?: boolean | null
+          salon_name?: string | null
           updated_at?: string
           user_id: string
           verification_document_url?: string | null
@@ -298,7 +302,9 @@ export type Database = {
           full_name?: string
           gender?: string | null
           id?: string
+          is_salon_partner?: boolean
           is_verified?: boolean | null
+          salon_name?: string | null
           updated_at?: string
           user_id?: string
           verification_document_url?: string | null
@@ -368,18 +374,21 @@ export type Database = {
           badge_type: string
           earned_at: string
           id: string
+          salon_name: string | null
           user_id: string
         }
         Insert: {
           badge_type: string
           earned_at?: string
           id?: string
+          salon_name?: string | null
           user_id: string
         }
         Update: {
           badge_type?: string
           earned_at?: string
           id?: string
+          salon_name?: string | null
           user_id?: string
         }
         Relationships: []
@@ -439,6 +448,21 @@ export type Database = {
       admin_delete_user_cascade: {
         Args: {
           target_user_id: string
+        }
+        Returns: Json
+      }
+      admin_get_user_emails: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string
+          email: string
+        }[]
+      }
+      admin_set_salon_partner: {
+        Args: {
+          target_user_id: string
+          p_is_partner: boolean
+          p_salon_name?: string | null
         }
         Returns: Json
       }

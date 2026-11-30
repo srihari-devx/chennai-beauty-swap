@@ -10,14 +10,24 @@ import {
   Users, Package, CheckCircle, TrendingUp, ShieldAlert,
   Clock, Trophy, UserPlus, Trash2, Activity, Newspaper, Plus, Edit, Eye, EyeOff,
   Star, Mail, MessageSquare, Copy, Send, ChevronLeft, ChevronRight, Sparkles,
-  Link2, CircleDot, Search, ExternalLink
+  Link2, CircleDot, Search, ExternalLink, Store, BadgeCheck, MapPin
 } from "lucide-react";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { slugify } from "@/lib/utils";
+import { fetchSellerBadgesMap } from "@/lib/badges";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import InfluencerInsightsTab from "@/components/admin/InfluencerInsightsTab";
 
 interface ArticleRow {
@@ -79,10 +89,18 @@ const Admin = () => {
   const [loading, setLoading] = useState(true);
   const [managingUserId, setManagingUserId] = useState<string | null>(null);
   const [userBadges, setUserBadges] = useState<Record<string, string[]>>({});
+  const [salonNames, setSalonNames] = useState<Record<string, string>>({});
+  const [userEmails, setUserEmails] = useState<Record<string, string>>({});
+  const [userSearch, setUserSearch] = useState("");
   const [userPage, setUserPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
   const [productSearch, setProductSearch] = useState("");
   const PAGE_SIZE = 10;
+
+  // Salon Partner dialog state
+  const [salonDialogUser, setSalonDialogUser] = useState<any | null>(null);
+  const [salonNameInput, setSalonNameInput] = useState("");
+  const [savingSalon, setSavingSalon] = useState(false);
 
   // Articles state
   const [articlesList, setArticlesList] = useState<ArticleRow[]>([]);
@@ -196,14 +214,37 @@ const Admin = () => {
       });
     setLeaderboard(topSellers);
 
-    // Fetch user badges
-    const { data: allBadges } = await (supabase as any).from("seller_badges").select("user_id, badge_type");
-    const badgeMap: Record<string, string[]> = {};
-    (allBadges || []).forEach((b: any) => {
-      if (!badgeMap[b.user_id]) badgeMap[b.user_id] = [];
-      badgeMap[b.user_id].push(b.badge_type);
+    // Fetch user badges & Verified Salon Partner names
+    const { badgeMap, salonNameMap } = await fetchSellerBadgesMap(
+      allProfiles.map((p: any) => p.user_id)
+    );
+    // Merge any salon_name set directly on profiles
+    const mergedSalonNames: Record<string, string> = { ...salonNameMap };
+    allProfiles.forEach((p: any) => {
+      if (p.is_salon_partner && p.salon_name && !mergedSalonNames[p.user_id]) {
+        mergedSalonNames[p.user_id] = p.salon_name;
+      }
+      if (p.is_salon_partner) {
+        if (!badgeMap[p.user_id]) badgeMap[p.user_id] = [];
+        if (!badgeMap[p.user_id].includes("salon_partner")) {
+          badgeMap[p.user_id].push("salon_partner");
+        }
+      }
     });
     setUserBadges(badgeMap);
+    setSalonNames(mergedSalonNames);
+
+    // Fetch user emails via admin SECURITY DEFINER RPC
+    const { data: emailsData, error: emailsError } = await supabase.rpc("admin_get_user_emails");
+    if (!emailsError && Array.isArray(emailsData)) {
+      const emailMap: Record<string, string> = {};
+      emailsData.forEach((row: any) => {
+        if (row.user_id && row.email) {
+          emailMap[row.user_id] = row.email;
+        }
+      });
+      setUserEmails(emailMap);
+    }
 
     setUsers(allProfiles);
     setProducts(allProducts);
@@ -421,6 +462,82 @@ const Admin = () => {
       });
       toast.success("Influencer badge granted! ✨");
     }
+  };
+
+  const openSalonDialog = (userRow: any) => {
+    setSalonDialogUser(userRow);
+    setSalonNameInput(salonNames[userRow.user_id] || userRow.salon_name || "");
+  };
+
+  const handleSaveSalonPartner = async (isPartner: boolean) => {
+    if (!salonDialogUser) return;
+    const targetId = salonDialogUser.user_id;
+    const trimmedName = salonNameInput.trim();
+
+    if (isPartner && !trimmedName) {
+      toast.error("Please enter the salon name.");
+      return;
+    }
+
+    setSavingSalon(true);
+    try {
+      const { error } = await supabase.rpc("admin_set_salon_partner", {
+        target_user_id: targetId,
+        p_is_partner: isPartner,
+        p_salon_name: isPartner ? trimmedName : null,
+      });
+
+      if (error) {
+        toast.error(error.message || "Failed to update Verified Salon Partner status.");
+        return;
+      }
+
+      setUserBadges(prev => {
+        const current = prev[targetId] || [];
+        if (isPartner) {
+          return {
+            ...prev,
+            [targetId]: current.includes("salon_partner") ? current : [...current, "salon_partner"],
+          };
+        }
+        return {
+          ...prev,
+          [targetId]: current.filter(b => b !== "salon_partner"),
+        };
+      });
+
+      setSalonNames(prev => {
+        const updated = { ...prev };
+        if (isPartner) updated[targetId] = trimmedName;
+        else delete updated[targetId];
+        return updated;
+      });
+
+      setUsers(prev =>
+        prev.map(u =>
+          u.user_id === targetId
+            ? { ...u, is_salon_partner: isPartner, salon_name: isPartner ? trimmedName : null }
+            : u
+        )
+      );
+
+      toast.success(
+        isPartner
+          ? `Verified Salon Partner granted (${trimmedName})`
+          : "Verified Salon Partner status revoked"
+      );
+      setSalonDialogUser(null);
+      setSalonNameInput("");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update Salon Partner status.");
+    } finally {
+      setSavingSalon(false);
+    }
+  };
+
+  const copyUserEmail = (email: string) => {
+    navigator.clipboard.writeText(email);
+    toast.success(`Copied ${email}`);
   };
 
   // ─── Influencer management handlers ───
@@ -814,49 +931,211 @@ const Admin = () => {
               </div>
             )}
 
-            {activeTab === "users" && (
+            {activeTab === "users" && (() => {
+              const filteredUsers = userSearch.trim()
+                ? users.filter(u => {
+                    const q = userSearch.toLowerCase();
+                    const email = (userEmails[u.user_id] || "").toLowerCase();
+                    const salon = (salonNames[u.user_id] || u.salon_name || "").toLowerCase();
+                    return (
+                      (u.full_name || "").toLowerCase().includes(q) ||
+                      email.includes(q) ||
+                      (u.area || "").toLowerCase().includes(q) ||
+                      salon.includes(q)
+                    );
+                  })
+                : users;
+              const totalUserPages = Math.ceil(filteredUsers.length / PAGE_SIZE) || 1;
+              return (
               <div className="space-y-3">
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    placeholder="Search users by name, email ID, area, or salon name..."
+                    value={userSearch}
+                    onChange={e => { setUserSearch(e.target.value); setUserPage(1); }}
+                    className="pl-9"
+                  />
+                </div>
                 <div className="bg-card rounded-2xl border border-border shadow-card overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Name</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">User & Email</th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Area</th>
-                          <th className="text-center px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Badge</th>
+                          <th className="text-center px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Badges & Partners</th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Joined</th>
                           <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {users.slice((userPage - 1) * PAGE_SIZE, userPage * PAGE_SIZE).map((u) => (
+                        {filteredUsers.slice((userPage - 1) * PAGE_SIZE, userPage * PAGE_SIZE).map((u) => {
+                          const email = userEmails[u.user_id];
+                          const badges = userBadges[u.user_id] || [];
+                          const hasInfluencerBadge = badges.includes("influencer");
+                          const isSalon = badges.includes("salon_partner") || Boolean(u.is_salon_partner);
+                          const salonName = salonNames[u.user_id] || u.salon_name;
+                          const infRecord = influencersList.find(inf => inf.user_id === u.user_id);
+                          const isUserAdmin = admins.some(a => a.user_id === u.user_id);
+
+                          return (
                           <tr key={u.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-4 py-3 font-medium text-foreground">
-                              <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-full gradient-cta flex items-center justify-center text-white text-xs font-bold">
-                                  {u.full_name?.[0]?.toUpperCase()}
-                                </div>
-                                {u.full_name}
-                              </div>
+                              <HoverCard openDelay={150} closeDelay={150}>
+                                <HoverCardTrigger asChild>
+                                  <div className="inline-flex items-center gap-2.5 cursor-pointer group/user max-w-full">
+                                    <div className="w-8 h-8 rounded-full gradient-cta flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                                      {u.full_name?.[0]?.toUpperCase() || "?"}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="truncate group-hover/user:text-primary transition-colors">
+                                          {u.full_name}
+                                        </span>
+                                        {isSalon && (
+                                          <span title="Verified Salon Partner" className="inline-flex">
+                                            <BadgeCheck className="w-3.5 h-3.5 fill-emerald-600 text-white flex-shrink-0" />
+                                          </span>
+                                        )}
+                                      </div>
+                                      {email ? (
+                                        <p className="text-xs text-muted-foreground font-normal truncate max-w-[230px]">
+                                          {email}
+                                        </p>
+                                      ) : (
+                                        <p className="text-[11px] text-muted-foreground/70 font-normal">
+                                          Run email RPC migration to view email
+                                        </p>
+                                      )}
+                                      {isSalon && salonName && (
+                                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
+                                          Salon: {salonName}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                </HoverCardTrigger>
+                                <HoverCardContent side="right" align="start" className="w-80 rounded-xl p-4 space-y-3">
+                                  <div className="flex items-start gap-3">
+                                    <div className="w-10 h-10 rounded-full gradient-cta flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                                      {u.full_name?.[0]?.toUpperCase() || "?"}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-semibold text-sm text-foreground truncate">{u.full_name}</p>
+                                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                        <MapPin className="w-3 h-3 flex-shrink-0" />
+                                        <span className="truncate">{u.area}</span>
+                                      </p>
+                                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                                        Joined {new Date(u.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="rounded-lg bg-muted/50 border border-border p-2.5 space-y-1">
+                                    <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Email ID</p>
+                                    {email ? (
+                                      <div className="flex items-center justify-between gap-2">
+                                        <a
+                                          href={`mailto:${email}`}
+                                          className="text-xs font-medium text-primary hover:underline truncate flex items-center gap-1"
+                                        >
+                                          <Mail className="w-3 h-3 flex-shrink-0" />
+                                          {email}
+                                        </a>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyUserEmail(email)}
+                                          className="p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                                          title="Copy email ID"
+                                        >
+                                          <Copy className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <p className="text-xs text-muted-foreground">Email unavailable</p>
+                                    )}
+                                  </div>
+
+                                  {/* Status & Badges overview */}
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {isUserAdmin && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                                        Admin
+                                      </span>
+                                    )}
+                                    {infRecord && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">
+                                        Referral Influencer ({infRecord.status}) · /i/{infRecord.slug}
+                                      </span>
+                                    )}
+                                    {hasInfluencerBadge && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                                        Influencer Badge
+                                      </span>
+                                    )}
+                                    {isSalon && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                                        Verified Salon Partner{salonName ? `: ${salonName}` : ""}
+                                      </span>
+                                    )}
+                                    {!isUserAdmin && !infRecord && !hasInfluencerBadge && !isSalon && (
+                                      <span className="text-[11px] text-muted-foreground">Standard Member</span>
+                                    )}
+                                  </div>
+                                </HoverCardContent>
+                              </HoverCard>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">{u.area}</td>
                             <td className="px-4 py-3 text-center">
-                              <button
-                                onClick={() => toggleInfluencerBadge(u.user_id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
-                                  (userBadges[u.user_id] || []).includes("influencer")
-                                    ? "bg-gradient-to-r from-pink-500 to-purple-500 text-white shadow-sm hover:shadow-md"
-                                    : "bg-muted text-muted-foreground hover:bg-muted/80 border border-border"
-                                }`}
-                                title={(userBadges[u.user_id] || []).includes("influencer") ? "Revoke Influencer badge" : "Grant Influencer badge"}
-                              >
-                                <Sparkles className="w-3 h-3" />
-                                {(userBadges[u.user_id] || []).includes("influencer") ? "Influencer" : "Grant"}
-                              </button>
+                              <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                                <button
+                                  onClick={() => toggleInfluencerBadge(u.user_id)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
+                                    hasInfluencerBadge
+                                      ? "bg-gradient-to-r from-pink-500 to-purple-500 text-white shadow-sm hover:shadow-md"
+                                      : "bg-muted text-muted-foreground hover:bg-muted/80 border border-border"
+                                  }`}
+                                  title={hasInfluencerBadge ? "Revoke Influencer badge" : "Grant Influencer badge"}
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  {hasInfluencerBadge ? "Influencer" : "Grant"}
+                                </button>
+                                <button
+                                  onClick={() => openSalonDialog(u)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-200 ${
+                                    isSalon
+                                      ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm hover:shadow-md"
+                                      : "bg-muted text-muted-foreground hover:bg-muted/80 border border-border"
+                                  }`}
+                                  title={
+                                    isSalon
+                                      ? `Verified Salon Partner (${salonName || "Manage"})`
+                                      : "Grant Verified Salon Partner badge"
+                                  }
+                                >
+                                  <Store className="w-3 h-3" />
+                                  {isSalon ? "Salon Partner ✓" : "Salon"}
+                                </button>
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">{new Date(u.created_at).toLocaleDateString("en-IN")}</td>
                             <td className="px-4 py-3">
-                              <div className="flex justify-end">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {email && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => copyUserEmail(email)}
+                                    className="h-7 px-2 text-xs rounded-lg"
+                                    title={`Copy ${email}`}
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="destructive"
@@ -870,15 +1149,23 @@ const Admin = () => {
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </div>
-                {users.length > PAGE_SIZE && (
+                {filteredUsers.length === 0 && (
+                  <div className="text-center py-12 bg-card rounded-2xl border border-dashed border-border">
+                    <div className="text-4xl mb-3">🔍</div>
+                    <p className="font-semibold text-foreground">No users found</p>
+                    <p className="text-muted-foreground text-sm">Try a different name, email, or area</p>
+                  </div>
+                )}
+                {filteredUsers.length > PAGE_SIZE && (
                   <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
                     <span>
-                      Showing {((userPage - 1) * PAGE_SIZE) + 1}–{Math.min(userPage * PAGE_SIZE, users.length)} of {users.length} users
+                      Showing {((userPage - 1) * PAGE_SIZE) + 1}–{Math.min(userPage * PAGE_SIZE, filteredUsers.length)} of {filteredUsers.length} users
                     </span>
                     <div className="flex items-center gap-2">
                       <Button
@@ -890,12 +1177,12 @@ const Admin = () => {
                       >
                         <ChevronLeft className="w-3 h-3 mr-1" /> Prev
                       </Button>
-                      <span>Page {userPage} of {Math.ceil(users.length / PAGE_SIZE) || 1}</span>
+                      <span>Page {userPage} of {totalUserPages}</span>
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setUserPage(p => Math.min(Math.ceil(users.length / PAGE_SIZE), p + 1))}
-                        disabled={userPage >= Math.ceil(users.length / PAGE_SIZE)}
+                        onClick={() => setUserPage(p => Math.min(totalUserPages, p + 1))}
+                        disabled={userPage >= totalUserPages}
                         className="h-7 px-2"
                       >
                         Next <ChevronRight className="w-3 h-3 ml-1" />
@@ -904,7 +1191,8 @@ const Admin = () => {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {activeTab === "products" && (
               <div className="space-y-3">
@@ -1448,6 +1736,78 @@ const Admin = () => {
           </>
         )}
       </div>
+
+      {/* Verified Salon Partner Dialog */}
+      <Dialog
+        open={!!salonDialogUser}
+        onOpenChange={(open) => {
+          if (!open && !savingSalon) {
+            setSalonDialogUser(null);
+            setSalonNameInput("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-display">
+              <Store className="w-5 h-5 text-emerald-600" />
+              Verified Salon Partner
+            </DialogTitle>
+            <DialogDescription>
+              {salonDialogUser
+                ? `Assign or update the salon name for ${salonDialogUser.full_name}${
+                    userEmails[salonDialogUser.user_id] ? ` (${userEmails[salonDialogUser.user_id]})` : ""
+                  }. This badge appears on their Swaptics profile and under every listing they post.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="salonNameInput">Salon Name *</Label>
+              <Input
+                id="salonNameInput"
+                placeholder="e.g. Toni & Guy Adyar, Naturals Salon..."
+                value={salonNameInput}
+                onChange={(e) => setSalonNameInput(e.target.value)}
+                maxLength={120}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            {salonDialogUser &&
+              ((userBadges[salonDialogUser.user_id] || []).includes("salon_partner") ||
+                salonDialogUser.is_salon_partner) && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={savingSalon}
+                  onClick={() => handleSaveSalonPartner(false)}
+                >
+                  Revoke Badge
+                </Button>
+              )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={savingSalon}
+              onClick={() => {
+                setSalonDialogUser(null);
+                setSalonNameInput("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={savingSalon || !salonNameInput.trim()}
+              onClick={() => handleSaveSalonPartner(true)}
+              className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-0"
+            >
+              {savingSalon ? "Saving..." : "Save Salon Partner"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

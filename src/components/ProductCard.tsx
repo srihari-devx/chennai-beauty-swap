@@ -3,6 +3,7 @@ import { MapPin, MessageCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ConditionBadge from "@/components/ConditionBadge";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import SalonPartnerBadge from "@/components/SalonPartnerBadge";
 import WishlistButton from "@/components/WishlistButton";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,22 +24,40 @@ interface ProductCardProps {
     previous_price?: number | null;
     original_price?: number | null;
     price_reduced_at?: string | null;
-    profiles?: { full_name: string; area: string; is_verified?: boolean } | null;
+    profiles?: {
+      full_name: string;
+      area: string;
+      is_verified?: boolean;
+      is_salon_partner?: boolean;
+      salon_name?: string | null;
+    } | null;
   };
   showChatButton?: boolean;
   isWishlisted?: boolean;
   onToggleWishlist?: (productId: string) => void;
   sellerVerified?: boolean;
   sellerBadges?: string[];
+  salonName?: string | null;
 }
 
-const ProductCard = ({ product, showChatButton = true, isWishlisted = false, onToggleWishlist, sellerVerified, sellerBadges = [] }: ProductCardProps) => {
+const ProductCard = ({
+  product,
+  showChatButton = true,
+  isWishlisted = false,
+  onToggleWishlist,
+  sellerVerified,
+  sellerBadges = [],
+  salonName,
+}: ProductCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const categoryInfo = PRODUCT_CATEGORIES.find(c => c.value === product.category);
   const imageUrl = product.images?.[0];
   const isPriceReduced = !!product.price_reduced_at;
   const isInfluencer = sellerBadges.includes("influencer");
+  const isSalonPartner =
+    sellerBadges.includes("salon_partner") || Boolean(product.profiles?.is_salon_partner);
+  const resolvedSalonName = salonName || product.profiles?.salon_name;
 
   const handleChat = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -52,7 +71,7 @@ const ProductCard = ({ product, showChatButton = true, isWishlisted = false, onT
 
   return (
     <Link to={`/product/${product.id}`} className="group block">
-      <div className="bg-card rounded-2xl border border-border shadow-card hover:shadow-beauty transition-all duration-300 overflow-hidden group-hover:-translate-y-1">
+      <div className="bg-card rounded-2xl border border-border shadow-card hover:shadow-beauty transition-all duration-300 overflow-hidden group-hover:-translate-y-1 flex flex-col h-full">
         {/* Image */}
         <div className="relative aspect-square bg-muted overflow-hidden">
           {imageUrl ? (
@@ -110,7 +129,7 @@ const ProductCard = ({ product, showChatButton = true, isWishlisted = false, onT
         </div>
 
         {/* Content */}
-        <div className="p-3">
+        <div className="p-3 flex flex-col flex-1">
           <div className="flex items-start justify-between gap-2 mb-1.5">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1">
@@ -132,7 +151,7 @@ const ProductCard = ({ product, showChatButton = true, isWishlisted = false, onT
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
             <ConditionBadge condition={product.condition} />
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="w-3 h-3" />
@@ -140,11 +159,18 @@ const ProductCard = ({ product, showChatButton = true, isWishlisted = false, onT
             </div>
           </div>
 
+          {/* Verified Salon Partner badge visible under every listing they post */}
+          {isSalonPartner && (
+            <div className="mb-2.5">
+              <SalonPartnerBadge variant="card" salonName={resolvedSalonName} />
+            </div>
+          )}
+
           {showChatButton && !product.is_sold && user?.id !== product.seller_id && (
             <Button
               size="sm"
               onClick={handleChat}
-              className="w-full gradient-cta border-0 text-primary-foreground text-xs h-8 rounded-xl"
+              className="w-full gradient-cta border-0 text-primary-foreground text-xs h-8 rounded-xl mt-auto"
             >
               <MessageCircle className="w-3 h-3" />
               Chat Seller

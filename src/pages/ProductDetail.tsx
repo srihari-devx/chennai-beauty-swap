@@ -7,6 +7,7 @@ import { MapPin, Calendar, ChevronLeft, ChevronRight, MessageCircle, Flag, Star,
 import ConditionBadge from "@/components/ConditionBadge";
 import StarRating from "@/components/StarRating";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import SalonPartnerBadge from "@/components/SalonPartnerBadge";
 import TrustScore from "@/components/TrustScore";
 import SellerBadges from "@/components/SellerBadges";
 import MeetupSpots from "@/components/MeetupSpots";
@@ -35,8 +36,10 @@ const ProductDetail = () => {
   const [reportReason, setReportReason] = useState("");
   const reportSectionRef = useRef<HTMLDivElement>(null);
 
-  const { score: trustScore, badges: sellerBadges, isVerified } = useTrustScore(product?.seller_id);
+  const { score: trustScore, badges: sellerBadges, isVerified, isSalonPartner, salonName } = useTrustScore(product?.seller_id);
   const { isWishlisted, toggleWishlist } = useWishlist();
+  const resolvedIsSalonPartner = isSalonPartner || Boolean(sellerProfile?.is_salon_partner);
+  const resolvedSalonName = salonName || sellerProfile?.salon_name;
 
   // Finding 13: Route-level dynamic SEO metadata
   useSEO({
@@ -323,6 +326,11 @@ const ProductDetail = () => {
               </div>
             )}
 
+            {/* Verified Salon Partner prominence badge (visible to all buyers, logged in or guest) */}
+            {resolvedIsSalonPartner && (
+              <SalonPartnerBadge variant="prominent" salonName={resolvedSalonName} />
+            )}
+
             {/* Seller Info */}
             {sellerProfile && (
               <div className="bg-card border border-border rounded-xl p-4 space-y-3">
@@ -331,7 +339,7 @@ const ProductDetail = () => {
                     {sellerProfile.full_name?.[0]?.toUpperCase()}
                   </div>
                   <div className="flex-1">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="font-semibold text-sm text-foreground">{sellerProfile.full_name}</p>
                       {isVerified && <VerifiedBadge size="sm" />}
                     </div>
@@ -342,7 +350,9 @@ const ProductDetail = () => {
                   </div>
                   <TrustScore score={trustScore} />
                 </div>
-                {sellerBadges.length > 0 && <SellerBadges badges={sellerBadges} />}
+                {sellerBadges.length > 0 && (
+                  <SellerBadges badges={sellerBadges} salonName={resolvedSalonName} />
+                )}
               </div>
             )}
 
