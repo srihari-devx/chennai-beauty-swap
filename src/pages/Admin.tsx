@@ -364,6 +364,40 @@ const Admin = () => {
     });
   };
 
+  const deleteReport = (id: string) => {
+    toast("Remove this report?", {
+      action: { label: "Remove", onClick: async () => {
+        const { error } = await supabase.from("product_reports").delete().eq("id", id);
+        if (error) {
+          toast.error(error.message || "Failed to remove report");
+          return;
+        }
+        setReports(prev => prev.filter(r => r.id !== id));
+        toast.success("Report removed");
+      }},
+      cancel: { label: "Cancel", onClick: () => {} },
+      duration: 6000,
+    });
+  };
+
+  const clearAllReports = () => {
+    if (reports.length === 0) return;
+    toast(`Remove all ${reports.length} reports?`, {
+      action: { label: "Remove All", onClick: async () => {
+        const ids = reports.map(r => r.id);
+        const { error } = await supabase.from("product_reports").delete().in("id", ids);
+        if (error) {
+          toast.error(error.message || "Failed to clear reports");
+          return;
+        }
+        setReports([]);
+        toast.success("All reports removed");
+      }},
+      cancel: { label: "Cancel", onClick: () => {} },
+      duration: 6000,
+    });
+  };
+
   const addAdmin = async () => {
     if (!newAdminEmail.trim()) return;
     // L-4 fix: Validate email format before sending to server
@@ -1370,6 +1404,22 @@ const Admin = () => {
 
             {activeTab === "reports" && (
               <div className="space-y-3">
+                {reports.length > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs text-muted-foreground">
+                      {reports.length} pending report{reports.length !== 1 ? "s" : ""}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={clearAllReports}
+                      className="h-8 px-3 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30 gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Clear All
+                    </Button>
+                  </div>
+                )}
                 {reports.length === 0 ? (
                   <div className="text-center py-16 bg-card rounded-2xl border border-dashed border-border">
                     <div className="text-4xl mb-3">✅</div>
@@ -1385,9 +1435,9 @@ const Admin = () => {
                   return (
                   <div key={r.id} className="bg-card rounded-2xl border border-destructive/20 p-4 shadow-card">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm text-foreground">
-                          {r.products?.brand} {r.products?.name}
+                          {r.products?.brand} {r.products?.name || "Deleted Product"}
                         </p>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                           <p className="text-xs text-muted-foreground">
@@ -1403,6 +1453,25 @@ const Admin = () => {
                           )}
                         </div>
                         <p className="text-sm text-foreground mt-2 bg-muted/30 rounded-xl p-2">{r.reason}</p>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        {r.product_id && (
+                          <Button size="sm" variant="ghost" asChild className="h-8 px-2" title="View reported product">
+                            <a href={`/product/${r.product_id}`} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => deleteReport(r.id)}
+                          className="h-8 px-2.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                          title="Remove report"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Remove
+                        </Button>
                       </div>
                     </div>
                   </div>
