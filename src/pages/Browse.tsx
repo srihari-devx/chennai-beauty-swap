@@ -4,9 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import PriceRangeFilter, { PriceFilterRange } from "@/components/PriceRangeFilter";
-import { Search, SlidersHorizontal, X, Sparkles } from "lucide-react";
+import { Search, SlidersHorizontal, X, Sparkles, ChevronDown, IndianRupee } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, INDIAN_STATES } from "@/lib/constants";
 import { fetchSellerBadgesMap } from "@/lib/badges";
 import { useSEO } from "@/hooks/useSEO";
@@ -224,6 +225,11 @@ const Browse = () => {
 
   const hasPriceFilter = priceRange[0] > 0 || priceRange[1] !== null;
   const activeFilters = [category, condition, area, hasPriceFilter].filter(Boolean).length;
+  const priceButtonLabel = !hasPriceFilter
+    ? "Price: All"
+    : priceRange[1] === null
+      ? `Price: ₹${priceRange[0].toLocaleString("en-IN")}+`
+      : `₹${priceRange[0].toLocaleString("en-IN")} – ₹${priceRange[1].toLocaleString("en-IN")}`;
 
   const FilterPanel = () => (
     <div className="space-y-6">
@@ -303,75 +309,175 @@ const Browse = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Top bar */}
-      <div className="bg-card border-b border-border px-4 py-4 sticky top-16 z-30">
-        <div className="container max-w-6xl mx-auto flex gap-3 items-center">
-          <form onSubmit={handleSearch} className="flex-1 flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search brands, products, categories..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 rounded-xl border-border bg-background"
-              />
-              {search && (
-                <button
+      {/* Fixed/Sticky Top Filter Bar (pinned directly under the h-24 Navbar) */}
+      <div className="bg-card/95 backdrop-blur-md border-b border-border px-4 py-3 sticky top-24 z-30 shadow-sm">
+        <div className="container max-w-6xl mx-auto space-y-2.5">
+          {/* Primary row: Search + Desktop Top Filter Controls + Mobile Filter Drawer */}
+          <div className="flex gap-2.5 items-center flex-wrap">
+            <form onSubmit={handleSearch} className="flex-1 min-w-[200px] flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search brands, products, categories..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-10 rounded-xl border-border bg-background"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <Button type="submit" className="gradient-cta border-0 text-primary-foreground rounded-xl px-5 h-10">
+                Search
+              </Button>
+            </form>
+
+            {/* Desktop Horizontal Filters */}
+            <div className="hidden md:flex items-center gap-2 flex-wrap">
+              {/* Condition Filter */}
+              <select
+                aria-label="Filter by condition"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value)}
+                className={`h-10 rounded-xl border px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${
+                  condition
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-input bg-background text-foreground"
+                }`}
+              >
+                <option value="">All Conditions</option>
+                {PRODUCT_CONDITIONS.map((cond) => (
+                  <option key={cond.value} value={cond.value}>
+                    {cond.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Location (State) Filter */}
+              <select
+                aria-label="Filter by state"
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                className={`h-10 rounded-xl border px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring transition-colors max-w-[165px] ${
+                  area
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-input bg-background text-foreground"
+                }`}
+              >
+                <option value="">All States</option>
+                {INDIAN_STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              {/* Price Range Popover */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={`h-10 rounded-xl text-xs font-medium gap-1.5 px-3 ${
+                      hasPriceFilter
+                        ? "border-primary bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                        : "border-input bg-background text-foreground"
+                    }`}
+                  >
+                    <IndianRupee className="w-3.5 h-3.5" />
+                    <span>{priceButtonLabel}</span>
+                    <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 rounded-2xl p-4 shadow-beauty">
+                  <PriceRangeFilter
+                    value={priceRange}
+                    onChange={setPriceRange}
+                    min={0}
+                    max={sliderMaxPrice}
+                    step={50}
+                  />
+                </PopoverContent>
+              </Popover>
+
+              {activeFilters > 0 && (
+                <Button
                   type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-10 rounded-xl text-xs text-muted-foreground hover:text-foreground px-2.5 gap-1"
                 >
                   <X className="w-3.5 h-3.5" />
-                </button>
+                  Clear ({activeFilters})
+                </Button>
               )}
             </div>
-            <Button type="submit" className="gradient-cta border-0 text-primary-foreground rounded-xl px-5">
-              Search
-            </Button>
-          </form>
 
-          {/* Mobile filter button */}
-          <Sheet open={showFilters} onOpenChange={setShowFilters}>
-            <SheetTrigger asChild>
-              <Button variant="outline" className="md:hidden rounded-xl relative">
-                <SlidersHorizontal className="w-4 h-4" />
-                {activeFilters > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
-                    {activeFilters}
-                  </span>
-                )}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80 overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle className="font-display">Filters</SheetTitle>
-              </SheetHeader>
-              <div className="mt-6">
-                <FilterPanel />
-              </div>
-            </SheetContent>
-          </Sheet>
+            {/* Mobile filter button */}
+            <Sheet open={showFilters} onOpenChange={setShowFilters}>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="md:hidden rounded-xl h-10 relative">
+                  <SlidersHorizontal className="w-4 h-4" />
+                  {activeFilters > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                      {activeFilters}
+                    </span>
+                  )}
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-80 overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle className="font-display">Filters</SheetTitle>
+                </SheetHeader>
+                <div className="mt-6">
+                  <FilterPanel />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+
+          {/* Secondary row: Fixed horizontal Category pill bar */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setCategory("")}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                category === ""
+                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                  : "bg-background text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              All Categories
+            </button>
+            {PRODUCT_CATEGORIES.map((cat) => (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() => setCategory(category === cat.value ? "" : cat.value)}
+                className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                  category === cat.value
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-background text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                }`}
+              >
+                <span>{cat.emoji}</span>
+                <span>{cat.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="container max-w-6xl mx-auto px-4 py-8 flex gap-8">
-        {/* Desktop Sidebar */}
-        <aside className="hidden md:block w-64 flex-shrink-0">
-          <div className="bg-card rounded-2xl border border-border p-5 shadow-card sticky top-36">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display font-semibold text-foreground">Filters</h3>
-              {activeFilters > 0 && (
-                <span className="text-xs text-primary font-medium bg-primary/10 px-2 py-0.5 rounded-full">
-                  {activeFilters} active
-                </span>
-              )}
-            </div>
-            <FilterPanel />
-          </div>
-        </aside>
-
-        {/* Products Grid */}
-        <div className="flex-1">
+      {/* Full-width Products Section */}
+      <div className="container max-w-6xl mx-auto px-4 py-8">
+        <div>
           <div className="mb-4">
             <h1 className="font-display text-2xl md:text-3xl font-bold text-foreground">
               {category ? `${PRODUCT_CATEGORIES.find(c => c.value === category)?.label || category} Cosmetics` : "Browse Beauty Products"}
@@ -392,14 +498,14 @@ const Browse = () => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="rounded-2xl bg-muted animate-pulse aspect-[3/4]" />
               ))}
             </div>
           ) : products.length > 0 ? (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -418,7 +524,7 @@ const Browse = () => {
                     <Sparkles className="w-5 h-5 text-primary" />
                     <h3 className="font-display text-lg font-semibold text-foreground">You may also like</h3>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {recommendations.map((product) => (
                       <ProductCard
                         key={product.id}
@@ -452,7 +558,7 @@ const Browse = () => {
                       {search ? "Similar products you might like" : "Trending products"}
                     </h3>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {recommendations.map((product) => (
                       <ProductCard
                         key={product.id}
