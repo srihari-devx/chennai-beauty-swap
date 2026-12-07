@@ -162,7 +162,7 @@ const ChatWindow = () => {
       const recipientId = chat.buyer_id === user.id ? chat.seller_id : chat.buyer_id;
       const { error: rpcError } = await (supabase as any).rpc("send_chat_notification", {
         p_chat_id: chatId,
-        p_preview_text: "You have a new message. Open the chat to read it.",
+        p_preview_text: "Click to open the message directly.",
       });
 
       // If the RPC returns an error (e.g., function missing), fallback to direct insert
@@ -172,8 +172,8 @@ const ChatWindow = () => {
         await supabase.from("notifications").insert({
           user_id: recipientId,
           type: "message",
-          title: `New message from ${senderName}`,
-          message: "You have a new message. Open the chat to read it.",
+          title: "You have a message in Swaptics",
+          message: `${senderName} sent you a message. Click to open the message directly.`,
           related_id: chatId,
         });
       }

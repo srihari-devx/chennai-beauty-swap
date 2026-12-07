@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { NotificationProvider } from "@/hooks/useNotifications";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Navbar from "@/components/Navbar";
+import NotificationPermissionBanner from "@/components/NotificationPermissionBanner";
 
 /* Route-based code splitting — each page is a separate chunk */
 const Index = lazy(() => import("./pages/Index"));
@@ -44,9 +46,11 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
-            <div className="min-h-screen bg-background flex flex-col">
-              <Navbar />
-              <main className="flex-1">
+            <NotificationProvider>
+              <div className="min-h-screen bg-background flex flex-col">
+                <Navbar />
+                <NotificationPermissionBanner />
+                <main className="flex-1">
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/" element={<Index />} />
@@ -105,6 +109,7 @@ const App = () => (
                 </Suspense>
               </main>
             </div>
+            </NotificationProvider>
           </AuthProvider>
         </BrowserRouter>
       </ThemeProvider>

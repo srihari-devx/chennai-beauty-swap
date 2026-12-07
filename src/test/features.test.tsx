@@ -6,6 +6,10 @@ import SalonPartnerBadge from "@/components/SalonPartnerBadge";
 import PartnerBadge from "@/components/PartnerBadge";
 import ProductCard from "@/components/ProductCard";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import {
+  formatBrowserNotificationContent,
+  getNotificationTargetUrl,
+} from "@/hooks/useNotifications";
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === "undefined") {
@@ -166,5 +170,26 @@ describe("PartnerBadge retail variant", () => {
     expect(screen.getByText("Verified Retail Partner")).toBeInTheDocument();
     expect(screen.getByText("Aura Cosmetics Store")).toBeInTheDocument();
     expect(screen.getByText(/genuine, authentic stock/i)).toBeInTheDocument();
+  });
+});
+
+describe("Browser message notifications", () => {
+  it("formats chat notifications with Swaptics message title, click instruction, and direct chat URL", () => {
+    const content = formatBrowserNotificationContent({
+      type: "message",
+      title: "New message from Priya",
+      message: "You have a new message.",
+      related_id: "chat-uuid-123",
+    });
+
+    expect(content.title).toBe("You have a message in Swaptics");
+    expect(content.body).toContain("Priya");
+    expect(content.body).toContain("Click to open the message directly");
+    expect(content.url).toBe("/chats/chat-uuid-123");
+  });
+
+  it("resolves fallback target URL to /chats when related_id is missing", () => {
+    expect(getNotificationTargetUrl({ type: "message", related_id: null })).toBe("/chats");
+    expect(getNotificationTargetUrl({ type: "sold", related_id: "prod-1" })).toBe("/product/prod-1");
   });
 });
