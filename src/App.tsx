@@ -10,6 +10,10 @@ import { NotificationProvider } from "@/hooks/useNotifications";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Navbar from "@/components/Navbar";
 import NotificationPermissionBanner from "@/components/NotificationPermissionBanner";
+import MaintenancePage from "@/components/MaintenancePage";
+
+// Set to false (or set VITE_MAINTENANCE_MODE=false) once Supabase service is restored
+const MAINTENANCE_MODE = import.meta.env.VITE_MAINTENANCE_MODE !== "false";
 
 /* Route-based code splitting — each page is a separate chunk */
 const Index = lazy(() => import("./pages/Index"));
@@ -44,6 +48,9 @@ const App = () => (
       <ThemeProvider>
         <Toaster />
         <Sonner />
+        {MAINTENANCE_MODE ? (
+          <MaintenancePage />
+        ) : (
         <BrowserRouter>
           <AuthProvider>
             <NotificationProvider>
@@ -112,6 +119,7 @@ const App = () => (
             </NotificationProvider>
           </AuthProvider>
         </BrowserRouter>
+        )}
       </ThemeProvider>
     </TooltipProvider>
   </QueryClientProvider>

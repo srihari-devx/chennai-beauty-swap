@@ -10,6 +10,7 @@ import {
   formatBrowserNotificationContent,
   getNotificationTargetUrl,
 } from "@/hooks/useNotifications";
+import MaintenancePage from "@/components/MaintenancePage";
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === "undefined") {
@@ -191,5 +192,15 @@ describe("Browser message notifications", () => {
   it("resolves fallback target URL to /chats when related_id is missing", () => {
     expect(getNotificationTargetUrl({ type: "message", related_id: null })).toBe("/chats");
     expect(getNotificationTargetUrl({ type: "sold", related_id: "prod-1" })).toBe("/product/prod-1");
+  });
+});
+
+describe("MaintenancePage", () => {
+  it("renders a branded scheduled upgrade notice without exposing backend errors", () => {
+    render(<MaintenancePage />);
+    expect(screen.getByText(/Scheduled Upgrade in Progress/i)).toBeInTheDocument();
+    expect(screen.getByText(/polishing things up for you/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Check Again/i })).toBeInTheDocument();
+    expect(screen.queryByText(/quota|egress|billing/i)).not.toBeInTheDocument();
   });
 });
